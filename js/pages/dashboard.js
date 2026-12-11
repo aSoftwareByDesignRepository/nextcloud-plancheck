@@ -6,21 +6,14 @@ var allBoards=[];
 
 function openNewBoard(){
   var titleInput=el('input',{type:'text',name:'title',id:'plc-new-board-title',class:'plc-input',required:'1',autocomplete:'off','aria-label':t('Board title')});
-  var colorInput=el('input',{type:'text',name:'colorKey',id:'plc-new-board-color',class:'plc-input',autocomplete:'off','aria-label':t('Colour')});
-  var more=el('details',{},[
-    el('summary',{text:t('More options')}),
-    el('div',{class:'plc-field'},[
-      el('label',{class:'plc-label','for':'plc-new-board-color',text:t('Colour')}),
-      colorInput,
-      el('p',{class:'plc-hint',text:t('Optional colour key for the board.')})
-    ])
-  ]);
+  /* No colour field: board colorKey is stored/serialized by the API but
+     rendered nowhere (tile/nav/header), so a free-text "colour key" here
+     was dead friction. API contract stays — the field just sends title. */
   var body=el('div',{class:'plc-form'},[
     el('div',{class:'plc-field'},[
       el('label',{class:'plc-label','for':'plc-new-board-title',text:t('Board title')}),
       titleInput
-    ]),
-    more
+    ])
   ]);
   PLC.openDialog({
     title:t('New board'),
@@ -30,8 +23,6 @@ function openNewBoard(){
       var title=String(fd.get('title')||'').trim();
       if(!title) return false;
       var payload={title:title};
-      var color=String(fd.get('colorKey')||'').trim();
-      if(color) payload.colorKey=color;
       return PLC.api('/boards',{method:'POST',json:payload}).then(function(d){
         var id=d.board&&d.board.id;
         if(id) location.href=boardUrl(id);

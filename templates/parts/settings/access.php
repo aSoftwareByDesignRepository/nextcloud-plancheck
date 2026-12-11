@@ -16,7 +16,7 @@
    <p class="plc-hint" id="plc-access-restricted-warning" hidden><?php p($l->t('With Restricted and empty lists, only app admins can open PlanCheck.')); ?></p>
   </fieldset>
 
-  <div class="plc-form-row plc-picker-field">
+  <div class="plc-form-row plc-picker-field" id="plc-allowed-users-field">
    <label for="plc-allowed-users-input"><?php p($l->t('Allowed users')); ?></label>
    <p class="plc-hint"><?php p($l->t('Start typing a name, then pick the person. Type at least 2 characters.')); ?></p>
    <input type="text" id="plc-allowed-users-input" name="allowedUsers" role="combobox" aria-expanded="false" aria-controls="plc-allowed-users-results" aria-autocomplete="list" autocomplete="off">
@@ -24,7 +24,7 @@
    <ul id="plc-allowed-users-chips" class="plc-chip-list" aria-label="<?php p($l->t('Allowed users selected')); ?>"></ul>
   </div>
 
-  <div class="plc-form-row plc-picker-field">
+  <div class="plc-form-row plc-picker-field" id="plc-allowed-groups-field">
    <label for="plc-allowed-groups-input"><?php p($l->t('Allowed groups')); ?></label>
    <p class="plc-hint"><?php p($l->t('Start typing a group name, then pick the group. Type at least 2 characters.')); ?></p>
    <input type="text" id="plc-allowed-groups-input" name="allowedGroups" role="combobox" aria-expanded="false" aria-controls="plc-allowed-groups-results" aria-autocomplete="list" autocomplete="off">

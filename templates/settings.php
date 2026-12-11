@@ -7,12 +7,12 @@
   <p><a class="plc-btn plc-btn--primary" href="<?php p($_['urls']['settingsPersonal']); ?>"><?php p($l->t('Go to your personal settings')); ?></a></p>
  </div>
 <?php else: ?>
- <nav class="plc-settings-chips" aria-label="<?php p($l->t('Settings pages')); ?>">
-  <ul class="plc-settings-chips__list">
+ <nav class="plc-settings-tabs" aria-label="<?php p($l->t('Settings pages')); ?>">
+  <div class="plc-settings-tabs__row">
   <?php foreach (($_['settingsNav'] ?? []) as $item): ?>
-   <li><a class="plc-settings-chip<?php if (!empty($item['active'])): ?> is-active<?php endif; ?>" href="<?php p($item['href']); ?>"<?php if (!empty($item['active'])): ?> aria-current="page"<?php endif; ?>><?php p($item['label']); ?></a></li>
+   <a class="plc-settings-tab" href="<?php p($item['href']); ?>"<?php if (!empty($item['active'])): ?> aria-current="page"<?php endif; ?>><?php p($item['label']); ?></a>
   <?php endforeach; ?>
-  </ul>
+  </div>
  </nav>
  <?php
  $partial = (string)($_['settingsPartial'] ?? '');

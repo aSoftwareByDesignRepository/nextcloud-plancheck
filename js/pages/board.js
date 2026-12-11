@@ -1,5 +1,5 @@
 (function(){'use strict'; if(!window.PLC) return; var t=PLC.t, api=PLC.api, el=PLC.el;
-var boardId=null, boardData=null, labels=[], moveCard=null, shown={}, filterLabels=[], filterAssignees=[], deleteColumn=null;
+var boardId=null, boardData=null, labels=[], moveCard=null, shown={}, filterLabels=[], filterAssignees=[], deleteColumn=null, labelsPromise=null;
 function qs(s){return document.querySelector(s);}
 function boardFromUrl(){ var m=location.pathname.match(/boards\/(\d+)/); return m?parseInt(m[1],10):null; }
 function announce(msg){ var r=document.getElementById('plc-live-region'); if(r) r.textContent=msg; }
@@ -75,45 +75,55 @@ function render(){
    else showBoardError(e);
  });
 }
+/* Labels race fix: cards draw label chips from `labels`, but the fetch used
+   to resolve after first paint (chips missing until next render). Fetch once;
+   on arrival re-draw so chips appear immediately. */
+function ensureLabels(){ if(labelsPromise) return; labelsPromise=api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; drawFilters(); drawBoard(); }).catch(function(){ labels=[]; }); }
+function badgeIcon(name){ var tpl=document.querySelector('template[data-plc-icon="'+name+'"]'); if(!tpl||!tpl.content) return null; return tpl.content.cloneNode(true); }
+function badgeWithIcon(icon,cls,text){ var b=el('span',{class:cls}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); b.appendChild(document.createTextNode(text)); return b; }
+function avatarInitials(u){ var s=String(u||'').replace(/^[^a-zA-Z0-9]+/,''); return (s.slice(0,2)||'?').toUpperCase(); }
 function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardData.board; document.title=b.title+' — PlanCheck';
  var tl=qs('#plc-timeline-link'); if(tl) tl.href=PLC.appBase()+'/boards/'+boardId+'/timeline';
  var bh=qs('#plc-board-heading'); if(bh) bh.textContent=b.title;
- api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; drawFilters(); }).catch(function(){ labels=[]; });
+ ensureLabels();
  drawFilters();
  var boardEl=el('div',{class:'plc-kanban'},[]);
  var canEdit=['owner','manager','editor'].indexOf(b.role)>=0;
  (boardData.columns||[]).forEach(function(col){
-   var colEl=el('section',{class:'plc-column','data-column-id':String(col.id),'aria-label':col.title},[]);
-   var head=el('header',{class:'plc-column__header'+(col.wipBreached?' plc-column--wip':'' )},[el('h3',{text:col.title}),el('span',{class:'plc-badge',text:String(col.wipCount)+(col.wipLimit!=null?'/'+col.wipLimit:'')})]);
+   var doneTitle=/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i.test(col.title);
+   var colEl=el('section',{class:'plc-column'+(doneTitle?' plc-column--done':'')+(col.wipBreached?' plc-column--wip':''),'data-column-id':String(col.id),'aria-label':col.title},[]);
+   var head=el('header',{class:'plc-column__header'},[el('span',{class:'plc-column__marker','aria-hidden':'true'}),el('h3',{text:col.title}),el('span',{class:'plc-badge plc-column__count',text:String(col.wipCount)+(col.wipLimit!=null?'/'+col.wipLimit:'')})]);
    if(col.wipBreached) head.appendChild(el('span',{class:'plc-badge plc-badge--warn',text:t('WIP limit exceeded')}));
-   if(b.role==='owner'||b.role==='manager') head.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Delete column'),'aria-label':t('Delete column')+' '+col.title,onclick:function(){ openColumnDelete(col); }}));
+   if(b.role==='owner'||b.role==='manager'){ var delBtn=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon plc-column__delete','aria-label':t('Delete column')+' '+col.title,title:t('Delete column')+' '+col.title,onclick:function(){ openColumnDelete(col); }}); var iconTpl=document.querySelector('template[data-plc-icon="trash-2"]'); if(iconTpl&&iconTpl.content) delBtn.appendChild(iconTpl.content.cloneNode(true)); else delBtn.textContent=t('Delete column'); head.appendChild(delBtn); }
    colEl.appendChild(head);
    var list=el('div',{class:'plc-column__cards'},[]);
    var visible=col.cards.filter(cardVisible);
    var lim=shown[col.id]||50; visible.slice(0,lim).forEach(function(c){ list.appendChild(cardEl(c,col,canEdit)); }); if(visible.length>lim) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Show more')+' ('+(visible.length-lim)+')',onclick:function(){ shown[col.id]=lim+50; drawBoard(); }}));
-   if(canEdit) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Add card'),onclick:function(){ newCard(col.id); }}));
+   if(!visible.length) list.appendChild(el('p',{class:'plc-column__empty',text:t('No cards yet')}));
+   if(canEdit) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-add-card',text:t('Add card'),onclick:function(){ newCard(col.id); }}));
    colEl.appendChild(list);
-   colEl.addEventListener('dragover',function(ev){ if(ev.dataTransfer) ev.dataTransfer.dropEffect='move'; ev.preventDefault(); var ind=root.querySelector('.plc-drop-indicator'); if(!ind){ind=el('div',{class:'plc-drop-indicator'}); colEl.appendChild(ind);} });
-   colEl.addEventListener('drop',function(ev){ ev.preventDefault(); var cid=ev.dataTransfer.getData('text/plain'); if(!cid) return; var after=null; var cards=Array.prototype.slice.call(list.querySelectorAll('.plc-card')); var idx=cards.length; var y=ev.clientY; for(var i=0;i<cards.length;i++){ var r=cards[i].getBoundingClientRect(); if(y<r.top+r.height/2){idx=i;break;} } if(idx>0){ var prev=cards[idx-1]; after=parseInt(prev.getAttribute('data-card-id'),10);} var cardObj=findCard(parseInt(cid,10)); doMove(cardObj,col.id,after,null); });
+   colEl.addEventListener('dragover',function(ev){ if(ev.dataTransfer) ev.dataTransfer.dropEffect='move'; ev.preventDefault(); colEl.classList.add('plc-column--dragover'); });
+   colEl.addEventListener('dragleave',function(ev){ if(ev.relatedTarget&&colEl.contains(ev.relatedTarget)) return; colEl.classList.remove('plc-column--dragover'); });
+   colEl.addEventListener('drop',function(ev){ ev.preventDefault(); colEl.classList.remove('plc-column--dragover'); var cid=ev.dataTransfer.getData('text/plain'); if(!cid) return; var after=null; var cards=Array.prototype.slice.call(list.querySelectorAll('.plc-card')); var idx=cards.length; var y=ev.clientY; for(var i=0;i<cards.length;i++){ var r=cards[i].getBoundingClientRect(); if(y<r.top+r.height/2){idx=i;break;} } if(idx>0){ var prev=cards[idx-1]; after=parseInt(prev.getAttribute('data-card-id'),10);} var cardObj=findCard(parseInt(cid,10)); doMove(cardObj,col.id,after,null); });
    boardEl.appendChild(colEl);
  });
  root.appendChild(boardEl);
  updateFilterCount();
- // mobile switcher
- if(window.innerWidth<768){ var pills=el('div',{class:'plc-column-pills'},[]); (boardData.columns||[]).forEach(function(col,i){ pills.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:col.title,onclick:function(){ var cols=root.querySelectorAll('.plc-column'); cols.forEach(function(c,j){ c.hidden=j!==i; }); }})); }); root.prepend(pills); var cols=root.querySelectorAll('.plc-column'); cols.forEach(function(c,j){ c.hidden=j!==0; }); }
+ /* Below 768px columns stack via CSS (design-system principle 7:
+    reflow, don't shrink/hide). No JS column hiding. */
 }
 function findCard(id){ var found=null; (boardData.columns||[]).forEach(function(col){ col.cards.forEach(function(c){ if(c.id===id) found=c; }); }); return found; }
 function cardEl(c,col,canEdit){ var node=el('article',{class:'plc-card plc-kanban-card','data-card-id':String(c.id),tabindex:'0','aria-label':c.title},[]);
- if(canEdit){ node.draggable=true; node.addEventListener('dragstart',function(ev){ ev.dataTransfer.setData('text/plain',String(c.id)); ev.dataTransfer.effectAllowed='move'; }); }
+ if(canEdit){ node.draggable=true; node.addEventListener('dragstart',function(ev){ ev.dataTransfer.setData('text/plain',String(c.id)); ev.dataTransfer.effectAllowed='move'; node.classList.add('plc-kanban-card--dragging'); }); node.addEventListener('dragend',function(){ node.classList.remove('plc-kanban-card--dragging'); }); }
  node.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); openMove(c); } });
  node.addEventListener('click',function(){ openCard(c); });
  node.appendChild(el('h4',{text:c.title}));
  var badges=el('div',{class:'plc-badge-row'},[]);
- if(c.checklist&&c.checklist.total) badges.appendChild(el('span',{class:'plc-badge',text:c.checklist.done+'/'+c.checklist.total}));
- if(c.dueAt) badges.appendChild(el('span',{class:'plc-badge '+(c.dueAt<new Date().toISOString().slice(0,19)?'plc-badge--danger':'plc-badge--neutral'),text:t('Due')+' '+c.dueAt.slice(0,10)}));
- if(c.bookedMinutes) badges.appendChild(el('span',{class:'plc-badge plc-badge--success',text:c.bookedMinutes+' min'}));
- (c.assignees||[]).forEach(function(u){ badges.appendChild(el('span',{class:'plc-badge',text:u})); });
- (c.labelIds||[]).forEach(function(id){ var lab=labels.filter(function(x){return x.id===id;})[0]; if(lab) badges.appendChild(el('span',{class:'plc-badge plc-badge--info','data-color':lab.colorKey,text:lab.title})); });
+ if(c.checklist&&c.checklist.total) badges.appendChild(badgeWithIcon('check-circle','plc-badge plc-badge--neutral',c.checklist.done+'/'+c.checklist.total));
+ if(c.dueAt) badges.appendChild(badgeWithIcon('calendar','plc-badge '+(c.dueAt<new Date().toISOString().slice(0,19)?'plc-badge--danger':'plc-badge--neutral'),t('Due')+' '+c.dueAt.slice(0,10)));
+ if(c.bookedMinutes) badges.appendChild(badgeWithIcon('calendar-clock','plc-badge plc-badge--success',c.bookedMinutes+' min'));
+ (c.assignees||[]).forEach(function(u){ badges.appendChild(el('span',{class:'plc-avatar',title:u,'aria-hidden':'true',text:avatarInitials(u)})); });
+ (c.labelIds||[]).forEach(function(id){ var lab=labels.filter(function(x){return x.id===id;})[0]; if(lab){ var lb=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb.appendChild(document.createTextNode(lab.title)); badges.appendChild(lb); } });
  node.appendChild(badges);
  if(canEdit){ var menu=el('div',{class:'plc-card__actions'},[]); menu.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Move'),onclick:function(ev){ ev.stopPropagation(); openMove(c); }})); menu.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Open'),onclick:function(ev){ev.stopPropagation(); openCard(c);}})); node.appendChild(menu); }
  return node; }
@@ -186,7 +196,9 @@ function openCardEdit(c){
   var startInput=el('input',{type:'date',name:'startAt',id:'plc-card-edit-start',class:'plc-input'}); if(c.startAt) startInput.value=String(c.startAt).slice(0,10);
   var dueInput=el('input',{type:'date',name:'dueAt',id:'plc-card-edit-due',class:'plc-input'}); if(c.dueAt) dueInput.value=String(c.dueAt).slice(0,10);
   var estInput=el('input',{type:'number',name:'estMinutes',id:'plc-card-edit-est',class:'plc-input',min:'0'}); if(c.estMinutes!=null) estInput.value=String(c.estMinutes);
-  var colorInput=el('input',{type:'text',name:'colorKey',id:'plc-card-edit-color',class:'plc-input',autocomplete:'off'}); if(c.colorKey) colorInput.value=c.colorKey;
+  /* No card colour field: card colorKey is rendered nowhere (kanban card
+     never reads it), and its hint copy-pasted "for the board" onto cards.
+     The API field stays untouched; the dead input is gone. */
   var aInput=el('input',{type:'text',id:'plc-card-edit-assignees',role:'combobox','aria-expanded':'false','aria-controls':'plc-card-edit-assignees-results','aria-autocomplete':'list',autocomplete:'off'});
   var aResults=el('ul',{id:'plc-card-edit-assignees-results',class:'plc-picker__results',role:'listbox','aria-label':t('User search results'),hidden:'1'});
   var aChips=el('ul',{id:'plc-card-edit-assignees-chips',class:'plc-chip-list','aria-label':t('Assignees')});
@@ -217,8 +229,7 @@ function openCardEdit(c){
    el('summary',{text:t('More options')}),
    el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-start',text:t('Start')}),startInput]),
    el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-due',text:t('Due')}),dueInput]),
-   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-est',text:t('Estimate')+' ('+t('Minutes')+')'}),estInput]),
-   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-color',text:t('Colour')}),colorInput,el('p',{class:'plc-hint',text:t('Optional colour key for the board.')})])
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-est',text:t('Estimate')+' ('+t('Minutes')+')'}),estInput])
   ]);
   var body=el('div',{class:'plc-form'},[
    el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-title',text:t('Card title')}),titleInput]),
@@ -239,7 +250,6 @@ function openCardEdit(c){
    if(newDue!==norm(c.dueAt)) fields.dueAt=newDue;
    var newEst=estInput.value===''?null:parseInt(estInput.value,10);
    if(newEst!==(c.estMinutes==null?null:c.estMinutes)) fields.estMinutes=newEst;
-   var newColor=colorInput.value.trim()||null; if(newColor!==(c.colorKey||null)) fields.colorKey=newColor;
    var sel=aPicker.getSelected().map(function(x){ return String(x.id); });
    var same=function(a,b){ var x=a.slice().sort(),y=b.slice().sort(); return JSON.stringify(x)===JSON.stringify(y); };
    var assigneesChanged=!same(sel,(c.assignees||[]).map(String));

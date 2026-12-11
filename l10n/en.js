@@ -23,6 +23,7 @@ OC.L10N.register(
 	"Add card" : "Add card",
 	"Add checklist item" : "Add checklist item",
 	"Add column" : "Add column",
+	"Add label" : "Add label",
 	"Additional invoiceable options" : "Additional invoiceable options",
 	"Administration" : "Administration",
 	"After" : "After",
@@ -142,6 +143,7 @@ OC.L10N.register(
 	"Due today" : "Due today",
 	"Due within 7 days" : "Due within 7 days",
 	"Due: %1$s on %2$s" : "Due: %1$s on %2$s",
+	"Edit card" : "Edit card",
 	"Editor" : "Editor",
 	"editor" : "editor",
 	"Email is best-effort — no reply SLA. Need booked help? Use Support & us." : "Email is best-effort — no reply SLA. Need booked help? Use Support & us.",
@@ -431,8 +433,6 @@ OC.L10N.register(
 	"Your own PlanCheck preferences." : "Your own PlanCheck preferences.",
 	"Your PLC2 license key for guest portal, evidence chain and companion features." : "Your PLC2 license key for guest portal, evidence chain and companion features.",
 	"…and %s more" : "…and %s more",
-	"…and %s more — open the board to see all" : "…and %s more — open the board to see all",
-	"Edit card" : "Edit card",
-	"Add label" : "Add label"
+	"…and %s more — open the board to see all" : "…and %s more — open the board to see all"
 	}
 );

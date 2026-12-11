@@ -9,7 +9,7 @@ use OCP\IL10N;
  *
  * Routes pin their {section} requirement to routeRequirement(), the
  * controller validates/dispatches through this catalog, navigation and
- * chip bars derive labels from it, and js/pages/settings.js mirrors
+ * the §3.12 tab row derive labels from it, and js/pages/settings.js mirrors
  * LEGACY_ANCHORS for old /settings#anchor bookmarks. Contract tests pin
  * all artifacts together so a drifting copy fails the build.
  */

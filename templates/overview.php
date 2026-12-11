@@ -20,12 +20,12 @@
 	<div id="plc-overview-zero" class="plc-empty-state" hidden>
 		<h3 class="plc-empty-state__title"><?php p($l->t('You have no boards yet')); ?></h3>
 		<p class="plc-empty-state__text"><?php p($l->t('Create a board to organise cards, assign work and track what is due.')); ?></p>
-		<p><a class="plc-btn plc-btn--primary plc-btn--large" href="../dashboard"><?php p($l->t('Create your first board')); ?></a></p>
+		<p><a class="plc-btn plc-btn--primary plc-btn--large" href="<?php p($_['urls']['home'] ?? '#'); ?>"><?php p($l->t('Create your first board')); ?></a></p>
 	</div>
 
 	<div id="plc-overview-empty" class="plc-empty-state" hidden>
 		<h3 class="plc-empty-state__title"><?php p($l->t('Nothing is assigned to you right now.')); ?></h3>
-		<p><a class="plc-btn plc-btn--secondary" href="../dashboard"><?php p($l->t('Browse your boards')); ?></a></p>
+		<p><a class="plc-btn plc-btn--secondary" href="<?php p($_['urls']['home'] ?? '#'); ?>"><?php p($l->t('Browse your boards')); ?></a></p>
 	</div>
 
 	<div id="plc-overview-main" hidden>

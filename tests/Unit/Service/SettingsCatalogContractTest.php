@@ -66,6 +66,40 @@ final class SettingsCatalogContractTest extends TestCase {
 		self::assertStringContainsString('Settings pages', $shell);
 	}
 
+	/**
+	 * §3.12 tabs, not pill chips: the settings shell renders text tabs
+	 * (underline on aria-current only). The bordered pill chip bar is the
+	 * retired defect — it must not come back in template or css.
+	 */
+	public function testSettingsShellUses312TabsNotPillChips(): void {
+		$shell = $this->read('templates/settings.php');
+		self::assertStringContainsString('plc-settings-tabs__row', $shell);
+		self::assertStringContainsString('plc-settings-tab', $shell);
+		self::assertStringContainsString('aria-current="page"', $shell);
+		self::assertStringNotContainsString('plc-settings-chip', $shell);
+		$css = $this->read('css/app.css');
+		self::assertStringNotContainsString('plc-settings-chip', $css, 'pill chip styles must stay deleted');
+		self::assertStringContainsString('.plc-settings-tab[aria-current="page"]', $css);
+		self::assertStringContainsString('border-bottom:2px solid transparent', $css);
+		self::assertStringContainsString('.plc-settings-tab:hover', $css);
+	}
+
+	/**
+	 * Access progressive disclosure: allow-list pickers live in wrappers
+	 * settings.js hides unless mode=restricted (hidden != cleared), and
+	 * the tab row keeps its §3.12 arrow-key focus travel.
+	 */
+	public function testAccessDisclosureHooksAndTabKeys(): void {
+		$access = $this->read('templates/parts/settings/access.php');
+		self::assertStringContainsString('id="plc-allowed-users-field"', $access);
+		self::assertStringContainsString('id="plc-allowed-groups-field"', $access);
+		$js = $this->read('js/pages/settings.js');
+		self::assertStringContainsString('plc-allowed-users-field', $js);
+		self::assertStringContainsString('plc-allowed-groups-field', $js);
+		self::assertStringContainsString('ArrowRight', $js);
+		self::assertStringContainsString('ArrowLeft', $js);
+	}
+
 	public function testLegacyAnchorMirrorMatchesJs(): void {
 		$js = $this->read('js/pages/settings.js');
 		foreach (SettingsSectionCatalog::LEGACY_ANCHORS as $anchor => $slug) {

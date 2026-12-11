@@ -125,8 +125,41 @@ function initSinglePicker(input, results, searchFn, handlers){
   };
 }
 
+/* Settings topic tabs (§3.12): ←/→/Home/End move focus between the tab
+   links. Activation stays Enter/Space on the focused link (real URLs, no
+   JS needed to navigate). */
+var tabsRow=document.querySelector('.plc-settings-tabs__row');
+if(tabsRow){
+  /* On narrow screens the row scrolls sideways — reveal the active tab so
+     "where am I" is visible without hunting. Row-local scroll only. */
+  var activeTab=tabsRow.querySelector('.plc-settings-tab[aria-current="page"]');
+  if(activeTab&&tabsRow.scrollWidth>tabsRow.clientWidth){
+    var rr=tabsRow.getBoundingClientRect(), tr=activeTab.getBoundingClientRect();
+    if(tr.right>rr.right||tr.left<rr.left){
+      tabsRow.scrollLeft+=tr.left-rr.left-(rr.width-tr.width)/2;
+    }
+  }
+  tabsRow.addEventListener('keydown',function(ev){
+    var tabs=Array.prototype.slice.call(tabsRow.querySelectorAll('.plc-settings-tab'));
+    var i=tabs.indexOf(document.activeElement); if(i<0) return;
+    var next=null;
+    if(ev.key==='ArrowRight') next=tabs[(i+1)%tabs.length];
+    else if(ev.key==='ArrowLeft') next=tabs[(i-1+tabs.length)%tabs.length];
+    else if(ev.key==='Home') next=tabs[0];
+    else if(ev.key==='End') next=tabs[tabs.length-1];
+    if(next){ ev.preventDefault(); next.focus(); }
+  });
+}
+
 function refreshRestrictedWarning(pickers){
   var modeEl=document.querySelector('input[name="accessMode"]:checked');
+  /* Progressive disclosure: the allow-list pickers only matter in
+     Restricted mode. Hidden != cleared — picked entries stay selected and
+     are still sent on save, so flipping Open→Restricted loses nothing. */
+  var restricted=!!modeEl&&modeEl.value==='restricted';
+  ['plc-allowed-users-field','plc-allowed-groups-field'].forEach(function(id){
+    var f=$(id); if(f) f.hidden=!restricted;
+  });
   var warn=$('plc-access-restricted-warning'); if(!warn||!modeEl) return;
   var empty=pickers && pickers.users.getSelected().length===0 && pickers.groups.getSelected().length===0;
   warn.hidden=!(modeEl.value==='restricted'&&empty);

@@ -20,7 +20,7 @@
 		<ul id="plc-attention-list" class="plc-attention-list"></ul>
 		<p id="plc-attention-empty" class="plc-hint" hidden><?php p($l->t('Nothing assigned to you right now.')); ?></p>
 		<p id="plc-attention-more" class="plc-hint" hidden></p>
-		<p id="plc-attention-footer" class="plc-hint" hidden><a id="plc-attention-open-overview" href="../overview"><?php p($l->t('Open My tasks')); ?></a></p>
+		<p id="plc-attention-footer" class="plc-hint" hidden><a id="plc-attention-open-overview" href="<?php p($_['urls']['overview'] ?? '#'); ?>"><?php p($l->t('Open My tasks')); ?></a></p>
 	</section>
 
 	<section id="plc-boards" class="plc-dashboard-section" aria-labelledby="plc-boards-heading" hidden>

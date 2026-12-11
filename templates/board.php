@@ -1,4 +1,7 @@
-<?php /** @var array $_ @var \OCP\IL10N $l */ ?>
+<?php
+/** @var array $_ @var \OCP\IL10N $l */
+use OCA\PlanCheck\Service\IconCatalog;
+?>
 <section class="plc-board-wrap" aria-labelledby="plc-board-heading">
  <h2 id="plc-board-heading" class="plc-sr-only"><?php p($l->t('Board')); ?></h2>
 
@@ -41,4 +44,11 @@
    <div id="plc-guest-body"></div>
   </details>
  </section>
+
+  <!-- §3.3.1: JS-rendered icons come from PHP templates via IconCatalog,
+       never forked SVG paths in JS. Cloned into icon-only buttons. -->
+  <template data-plc-icon="trash-2"><?php print_unescaped(IconCatalog::render('trash-2')); ?></template>
+  <template data-plc-icon="calendar"><?php print_unescaped(IconCatalog::render('calendar')); ?></template>
+  <template data-plc-icon="check-circle"><?php print_unescaped(IconCatalog::render('check-circle')); ?></template>
+  <template data-plc-icon="calendar-clock"><?php print_unescaped(IconCatalog::render('calendar-clock')); ?></template>
 </section>
