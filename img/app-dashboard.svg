@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Alexander Mäule <info@software-by-design.de>
+  SPDX-License-Identifier: AGPL-3.0-or-later
+  PlanCheck identity glyph: kanban board — cards in the first columns
+  flowing into a checked (done) last column. Dark-ink variant for light surfaces (DS §1.6a).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+	<path fill="#000000" fill-rule="evenodd" d="M5 2h14a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm3.1 2h1.8v16H8.1Zm6 0h1.8v16h-1.8ZM4.7 6h2.6v2H4.7Zm0 3.6h2.6v2H4.7Zm6-3.6h2.6v2h-2.6ZM16.2 13.6l1.6 1.6 2-3.2.9.9-2.8 4-2.2-2.2Z"/>
+</svg>

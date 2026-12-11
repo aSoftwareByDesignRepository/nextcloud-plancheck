@@ -1,0 +1,38 @@
+{
+	"name": "software-by-design/nextcloud-plancheck",
+	"description": "Kanban boards with evidence chain, guest portal and ProjectCheck time booking for Nextcloud",
+	"type": "project",
+	"license": "AGPL-3.0-or-later",
+	"authors": [
+		{
+			"name": "Alexander Mäule",
+			"email": "info@software-by-design.de"
+		}
+	],
+	"require": {
+		"php": ">=8.2"
+	},
+	"require-dev": {
+		"nextcloud/ocp": "^32.0 || ^33.0 || ^34.0 || ^35.0",
+		"phpunit/phpunit": "^10.0",
+		"doctrine/dbal": "^3.9",
+		"dg/bypass-finals": "^1.4",
+		"symfony/console": "^6.4 || ^7.0"
+	},
+	"autoload": {
+		"psr-4": {
+			"OCA\\PlanCheck\\": "lib/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"OCA\\PlanCheck\\Tests\\": "tests/",
+			"OCP\\": "vendor/nextcloud/ocp/OCP/",
+			"NCU\\": "vendor/nextcloud/ocp/NCU/"
+		}
+	},
+	"scripts": {
+		"test": "phpunit",
+		"test:unit": "phpunit --testsuite unit"
+	}
+}

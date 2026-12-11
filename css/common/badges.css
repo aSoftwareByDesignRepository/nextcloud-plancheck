@@ -1,0 +1,55 @@
+/*
+ * PlanCheck badges — SnackCheck/AZC info pill + leading cue (WCAG 1.4.1).
+ */
+#content.app-plancheck .plc-badge,
+:is(#app-content.plc-app, .plc-dialog) .plc-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--plc-space-1, 4px);
+	min-height: 0;
+	padding: var(--plc-space-1, 4px) var(--plc-space-2, 8px);
+	font-size: var(--plc-fs-xs, 0.75rem);
+	font-weight: 700;
+	line-height: 1.35;
+	border-radius: var(--plc-radius-pill, 999px);
+	border: none;
+	background: var(--plc-tint-info);
+	color: var(--plc-text, var(--color-main-text));
+	box-sizing: border-box;
+}
+
+/* Leading dot for brand / scope pills (status badges use .plc-badge__dot) */
+#content.app-plancheck .plc-brand .plc-badge::before,
+#content.app-plancheck .plc-scope-strip__badge::before,
+#app-content.plc-app .plc-scope-strip__badge::before {
+	content: '';
+	display: inline-block;
+	width: 0.45em;
+	height: 0.45em;
+	border-radius: 50%;
+	flex-shrink: 0;
+	/* brand badge is inline-block (wraps) so flex `gap` does not apply —
+	   keep the dot off the first glyph */
+	margin-inline-end: var(--plc-space-1, 4px);
+	background: var(--plc-primary, var(--color-primary-element));
+}
+
+#content.app-plancheck .plc-badge--neutral,
+:is(#app-content.plc-app, .plc-dialog) .plc-badge--neutral {
+	background: var(--plc-tint-info);
+	color: var(--plc-text, var(--color-main-text));
+}
+
+#content.app-plancheck .plc-badge__dot,
+:is(#app-content.plc-app, .plc-dialog) .plc-badge__dot {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 50%;
+	flex: 0 0 auto;
+	background: var(--color-border-maxcontrast, var(--plc-muted));
+}
+
+#content.app-plancheck .plc-scope-strip__badge,
+#app-content.plc-app .plc-scope-strip__badge {
+	font-size: var(--plc-fs-xs, 0.75rem);
+}

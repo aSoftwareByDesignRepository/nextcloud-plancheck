@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "appId": "plancheck",
+  "companionDir": "",
+  "contracts": [
+    {
+      "id": "card-revision-cas",
+      "param": "expectedRevision",
+      "description": "Card patch/move/archive carry expectedRevision; server fails closed with 409 revision_conflict on missing/stale revision and never silently merges (NN-10). Web board sends card.revision on move and archive.",
+      "errorCodes": ["revision_conflict"],
+      "server": [
+        {"file": "lib/Controller/CardController.php", "needles": ["expectedRevision"]},
+        {"file": "lib/Service/CardService.php", "needles": ["RevisionConflictException", "expectedRevision"]}
+      ],
+      "web": [
+        {"file": "js/pages/board.js", "needles": ["expectedRevision:card.revision"]}
+      ]
+    },
+    {
+      "id": "book-time-idempotency",
+      "param": "idempotencyKey",
+      "description": "POST /api/cards/{id}/book-time requires idempotencyKey; same key + same payload replays (one ProjectCheck entry), same key + different payload is 422 idempotency_payload_mismatch. billableUid is never accepted from the client — the facade rejects billableUid != actor.",
+      "errorCodes": ["idempotency_payload_mismatch", "idempotency_key_invalid", "facade_permission_denied"],
+      "server": [
+        {"file": "lib/Controller/CardController.php", "needles": ["bookTime", "idempotencyKey"]},
+        {"file": "lib/Service/TimeBridgeService.php", "needles": ["idempotency_payload_mismatch", "SourceKeyFactory::forCard", "requestHash"]}
+      ],
+      "web": [
+        {"file": "js/pages/board.js", "needles": ["/book-time", "idempotencyKey:idemKey", "idemKey='idem-'"]}
+      ]
+    },
+    {
+      "id": "companion-quick-add",
+      "param": "idempotencyKey",
+      "description": "POST /api/companion/quick-add takes Idempotency-Key header or idempotencyKey body field; same key + different payload is 422. PLC2-gated: unlicensed instances return companion_unlicensed. Mobile Expo client is FM-21 env_gap (PBQ-6) — no mobile surface registered until the companion app is built.",
+      "errorCodes": ["idempotency_payload_mismatch", "idempotency_key_invalid", "companion_unlicensed"],
+      "server": [
+        {"file": "lib/Controller/CompanionController.php", "needles": ["quickAdd", "Idempotency-Key"]},
+        {"file": "lib/Service/CompanionService.php", "needles": ["idempotency_payload_mismatch", "requestHash"]}
+      ]
+    },
+    {
+      "id": "escalate-idempotency",
+      "param": "idempotencyKey",
+      "description": "POST /api/cards/{id}/escalate forwards idempotencyKey to the ticketcheck EscalationTicketWriteFacade so a retried escalation creates one ticket and one muted-or-live link.",
+      "errorCodes": ["validation_failed"],
+      "server": [
+        {"file": "lib/Controller/CardController.php", "needles": ["escalate", "idempotencyKey"]},
+        {"file": "lib/Service/EscalationService.php", "needles": ["EscalationTicketWriteRequest", "idempotencyKey"]}
+      ],
+      "web": [
+        {"file": "js/pages/board.js", "needles": ["idempotencyKey:escKey", "escKey='esc-'"]}
+      ]
+    },
+    {
+      "id": "overview-signal-ids",
+      "param": "view",
+      "description": "GET /api/overview computes signal ids server-side (FM-OV-07 rulebook); the web page renders labels from ids and never computes signals client-side (NN-OV-05). Invalid view/windowDays/boardId yield the 422 fields-map view_invalid/window_invalid/board_invalid.",
+      "errorCodes": ["view_invalid", "window_invalid", "board_invalid"],
+      "server": [
+        {"file": "lib/Service/OverviewService.php", "needles": ["computeSignals", "SIGNAL_PRIORITY", "function horizon"]},
+        {"file": "lib/Controller/OverviewController.php", "needles": ["parseParams", "view_invalid", "window_invalid"]}
+      ],
+      "web": [
+        {"file": "js/pages/overview.js", "needles": ["/overview?", "windowDays", "SIGNAL_LABELS"]}
+      ]
+    },
+    {
+      "id": "companion-overview",
+      "param": "view",
+      "description": "GET /api/companion/overview delegates to OverviewService verbatim (FM-OV-11) behind the same PLC2 seat gate as myCards (assertLicensed -> companion_unlicensed); only view=my is valid on the companion transport, person/boards yield view_invalid. GET /api/companion/mycards stays frozen.",
+      "errorCodes": ["companion_unlicensed", "view_invalid", "window_invalid"],
+      "server": [
+        {"file": "lib/Controller/CompanionController.php", "needles": ["function overview", "assertLicensed", "OverviewController::parseParams"]}
+      ]
+    }
+  ]
+}

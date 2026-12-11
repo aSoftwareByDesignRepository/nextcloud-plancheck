@@ -1,0 +1,8 @@
+{
+  "plc-board": "mount id region for board renderer (#plc-board)",
+  "plc-comments": "region wrapper inside styled card dialog body (comments list)",
+  "plc-activity-panel": "variant marker on styled plc-card (activity feed)",
+  "plc-guest-panel": "variant marker on styled plc-card (guest access panel)",
+  "plc-card-grid--stats": "variant marker on styled plc-card-grid (dashboard stats)",
+  "plc-details": "kernel hook class: openDialog reveals invalid controls hidden inside closed <details class=\"plc-details\"> disclosures on submit"
+}

@@ -1,0 +1,22 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# Test / build artifacts
+/build/
+/screenshots-de/
+.phpunit.result.cache
+/test-results/
+/playwright-report/
+/blob-report/
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Local e2e credentials
+tests/e2e/.env
+e2e/.env
+.env

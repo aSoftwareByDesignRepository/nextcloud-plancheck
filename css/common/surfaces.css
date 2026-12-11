@@ -1,0 +1,1001 @@
+/* PlanCheck app surfaces — tokens live in css/common/tokens.css
+ * (spacing/type scale, NC theme colors, tint + control vars).
+ * Mobile-first; ≥768px / ≥1024px widen. WCAG 2.1 AA: 44px touch targets,
+ * visible focus, forced-colors + reduced-motion variants at the bottom.
+ */
+
+/*
+ * The HTML `hidden` attribute alone loses to component display rules
+ * (DESIGN-SYSTEM §3: NC `section { display:block }` and flex utilities win).
+ * One scoped guard keeps every toggle honest.
+ */
+#app-content.plc-app [hidden],
+.plc-dialog [hidden] {
+	display: none !important;
+}
+
+/* ── Layout primitives ─────────────────────────────────────── */
+
+/* Uniform section rhythm: surface children space via the parent's gap,
+   not each child's own incidental margin (prevents 0px/24px mixes). */
+#app-content.plc-app .plc-surface {
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-5);
+}
+
+#app-content.plc-app .plc-surface.plc-surface > * {
+	margin-block: 0;
+}
+
+#app-content.plc-app .plc-card-grid {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: var(--plc-space-4);
+	margin-block: var(--plc-space-4);
+}
+
+#app-content.plc-app .plc-card-grid {
+	grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+#app-content.plc-app .plc-panel {
+	background: var(--plc-bg-card);
+	border: 1px solid var(--plc-border);
+	border-radius: var(--plc-radius-lg);
+	padding: var(--plc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-3);
+	min-width: 0; /* grid overflow guard */
+}
+
+#app-content.plc-app .plc-panel--wide {
+	grid-column: 1 / -1;
+}
+
+#app-content.plc-app .plc-panel__title {
+	display: flex;
+	align-items: center;
+	gap: var(--plc-space-2);
+	margin: 0;
+	font-size: var(--plc-fs-lg);
+	line-height: var(--plc-line-tight);
+}
+
+#app-content.plc-app .plc-panel__title svg {
+	width: var(--plc-icon-md);
+	height: var(--plc-icon-md);
+	stroke-width: var(--plc-icon-stroke);
+	color: var(--plc-muted);
+	flex-shrink: 0;
+}
+
+/* ── Stat strip ────────────────────────────────────────────── */
+
+#app-content.plc-app .plc-stat-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--plc-space-3);
+	margin-block: var(--plc-space-4);
+}
+
+@media (min-width: 769px) {
+	#app-content.plc-app .plc-stat-row {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+#app-content.plc-app a.plc-stat {
+	text-decoration: none;
+	color: inherit;
+}
+#app-content.plc-app a.plc-stat:hover,
+#app-content.plc-app a.plc-stat:focus-visible {
+	border-color: var(--color-primary, var(--color-primary-element));
+}
+
+#app-content.plc-app .plc-stat {
+	background: var(--plc-bg-card);
+	border: 1px solid var(--plc-border);
+	border-left: 4px solid var(--plc-border-strong);
+	border-radius: var(--plc-radius-md);
+	padding: var(--plc-space-3) var(--plc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-1);
+}
+
+#app-content.plc-app .plc-stat--warn { border-left-color: var(--color-warning, #eca700); }
+#app-content.plc-app .plc-stat--danger { border-left-color: var(--color-error, #e9322d); }
+
+#app-content.plc-app .plc-stat__value {
+	font-size: var(--plc-fs-2xl);
+	font-weight: 700;
+	line-height: var(--plc-line-tight);
+	font-variant-numeric: var(--plc-tab-num);
+}
+
+#app-content.plc-app .plc-stat__label {
+	font-size: var(--plc-fs-sm);
+	color: var(--plc-muted);
+}
+
+/* ── Badges (variants beyond the shared --neutral) ─────────── */
+
+#app-content.plc-app .plc-badge--success {
+	background: var(--plc-tint-success);
+	color: var(--color-success-text, var(--color-success));
+}
+
+#app-content.plc-app .plc-badge--warn {
+	background: var(--plc-tint-warning);
+	color: var(--color-warning-text, var(--color-warning, #8a6d00));
+}
+
+#app-content.plc-app .plc-badge--danger {
+	background: var(--plc-tint-danger);
+	color: var(--color-error-text, var(--color-error));
+}
+
+/* ── Buttons (variants beyond shared primary/secondary/danger/ghost/sm) ── */
+
+#app-content.plc-app .plc-btn--warn {
+	background: var(--plc-tint-warning);
+	color: var(--color-warning-text, var(--color-warning, #8a6d00));
+	border: 1px solid var(--plc-border-strong);
+}
+
+#app-content.plc-app .plc-btn--small {
+	min-height: 36px;
+	padding: var(--plc-space-1) var(--plc-space-3);
+	font-size: var(--plc-fs-sm);
+}
+
+#app-content.plc-app .plc-list-cards {
+	list-style: none;
+	margin: var(--plc-space-3) 0 0;
+	padding: 0;
+	border-top: 1px solid var(--plc-border);
+}
+
+#app-content.plc-app .plc-list-cards > li {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--plc-space-2) var(--plc-space-4);
+	padding: var(--plc-space-3) var(--plc-space-1);
+	border-bottom: 1px solid var(--plc-border);
+}
+
+#app-content.plc-app .plc-list-cards > li > :first-child {
+	flex: 1 1 16rem;
+	min-width: 0;
+}
+
+#app-content.plc-app .plc-btn-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-3);
+}
+
+/* ── Form primitives ───────────────────────────────────────── */
+
+:is(#app-content.plc-app, .plc-dialog) .plc-fieldset {
+	border: 1px solid var(--plc-border);
+	border-radius: var(--plc-radius-md);
+	padding: var(--plc-space-4);
+	margin: 0 0 var(--plc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-4);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-fieldset legend {
+	font-weight: 600;
+	/* NC core centres legends on #body-public — pin ours to the start edge */
+	text-align: start;
+	padding: 0 var(--plc-space-2);
+}
+
+/* Stacked forms: the form owns the field rhythm. Without this, sibling
+   .plc-field blocks have 0px between them while label→input inside each
+   field is larger — labels visually attach to the previous control. */
+:is(#app-content.plc-app, .plc-dialog) .plc-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-3);
+}
+/* Column stretch would balloon lone submit buttons to full width — keep
+   actions content-sized; .plc-form-actions rows handle grouped buttons. */
+:is(#app-content.plc-app, .plc-dialog) .plc-form > .plc-btn {
+	align-self: flex-start;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-1);
+	min-width: 0;
+	flex: 1 1 auto;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-field-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-3);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-field-row > .plc-field {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-label {
+	font-weight: 600;
+	font-size: var(--plc-fs-sm);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-input,
+:is(#app-content.plc-app, .plc-dialog) .plc-select,
+:is(#app-content.plc-app, .plc-dialog) .plc-textarea {
+	width: 100%;
+	min-height: var(--plc-touch);
+	padding: var(--plc-space-2) var(--plc-space-3);
+	border: 1px solid var(--plc-form-border);
+	border-radius: var(--plc-radius-sm);
+	background-color: var(--plc-bg-card);
+	color: var(--plc-text);
+	font-size: var(--plc-fs-md);
+	font-family: inherit;
+	box-sizing: border-box;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-textarea {
+	min-height: 5.5rem;
+	resize: vertical;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-input:focus-visible,
+:is(#app-content.plc-app, .plc-dialog) .plc-select:focus-visible,
+:is(#app-content.plc-app, .plc-dialog) .plc-textarea:focus-visible {
+	outline: var(--plc-focus);
+	outline-offset: var(--plc-focus-offset);
+	border-color: var(--plc-primary);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-input[aria-invalid="true"],
+:is(#app-content.plc-app, .plc-dialog) .plc-select[aria-invalid="true"],
+:is(#app-content.plc-app, .plc-dialog) .plc-textarea[aria-invalid="true"] {
+	border-color: var(--color-error);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-input--amount { max-width: 11rem; font-variant-numeric: var(--plc-tab-num); }
+:is(#app-content.plc-app, .plc-dialog) .plc-input--currency { max-width: 5.5rem; text-transform: uppercase; }
+
+:is(#app-content.plc-app, .plc-dialog) .plc-field__hint {
+	margin: 0;
+	font-size: var(--plc-fs-sm);
+	color: var(--plc-muted);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-3);
+	margin-block-start: var(--plc-space-4);
+}
+
+/* Checkbox chips (lead-day pickers) — large touch targets, no color-only cue */
+
+:is(#app-content.plc-app, .plc-dialog) .plc-check-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-2);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-check {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--plc-space-2);
+	min-height: var(--plc-touch);
+	padding: var(--plc-space-1) var(--plc-space-3);
+	border: 1px solid var(--plc-control-border);
+	border-radius: var(--plc-radius-pill);
+	cursor: pointer;
+	background: var(--plc-bg-card);
+	font-size: var(--plc-fs-md);
+	user-select: none;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-check input {
+	width: 1.125rem;
+	height: 1.125rem;
+	accent-color: var(--plc-primary);
+	margin: 0;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-check:has(input:checked) {
+	background: var(--plc-tint-info);
+	border-color: var(--plc-primary);
+	font-weight: 600;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-check:focus-within {
+	outline: var(--plc-focus);
+	outline-offset: var(--plc-focus-offset);
+}
+
+/* Inline add-forms (cost rows, pickers) */
+
+:is(#app-content.plc-app, .plc-dialog) .plc-inline-form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-2);
+	align-items: center;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-inline-form .plc-input { flex: 1 1 140px; width: auto; }
+:is(#app-content.plc-app, .plc-dialog) .plc-inline-form .plc-select { width: auto; }
+
+/* ── Toolbar (search + filters above lists) ────────────────── */
+
+#app-content.plc-app .plc-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--plc-space-3);
+	margin-block: var(--plc-space-4);
+}
+
+#app-content.plc-app .plc-toolbar__search { flex: 1 1 220px; }
+#app-content.plc-app .plc-toolbar__actions {
+	display: flex;
+	gap: var(--plc-space-2);
+	margin-inline-start: auto;
+}
+#app-content.plc-app .plc-toolbar__archived { align-self: center; }
+
+/* ── Tables ────────────────────────────────────────────────── */
+
+#app-content.plc-app .plc-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--plc-border);
+	border-radius: var(--plc-radius-md);
+	background: var(--plc-bg-card);
+}
+
+#app-content.plc-app .plc-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: var(--plc-fs-md);
+}
+
+#app-content.plc-app .plc-table th {
+	text-align: start;
+	font-weight: 600;
+	font-size: var(--plc-fs-sm);
+	color: var(--plc-muted);
+	padding: var(--plc-space-3) var(--plc-space-4);
+	border-bottom: 1px solid var(--plc-border-strong);
+	white-space: nowrap;
+}
+
+#app-content.plc-app .plc-table td {
+	padding: var(--plc-space-3) var(--plc-space-4);
+	border-bottom: 1px solid var(--plc-border);
+	vertical-align: middle;
+}
+
+#app-content.plc-app .plc-table tbody tr:last-child td { border-bottom: none; }
+#app-content.plc-app .plc-table tbody tr:hover { background: var(--plc-bg-soft); }
+#app-content.plc-app .plc-table--compact td,
+#app-content.plc-app .plc-table--compact th {
+	padding: var(--plc-space-2) var(--plc-space-3);
+}
+
+#app-content.plc-app .plc-table__actions {
+	text-align: end;
+	white-space: nowrap;
+}
+
+#app-content.plc-app .plc-table__actions .plc-btn { margin-inline-start: var(--plc-space-1); }
+#app-content.plc-app .plc-num { font-variant-numeric: var(--plc-tab-num); text-align: end; }
+
+/* ── Deadline list (dashboard panels) ──────────────────────── */
+
+#app-content.plc-app .plc-deadline-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.plc-app .plc-deadline-list__item + .plc-deadline-list__item {
+	border-top: 1px solid var(--plc-border);
+}
+
+#app-content.plc-app .plc-deadline-list__link,
+#app-content.plc-app .plc-deadline-list__item {
+	display: flex;
+	align-items: center;
+	gap: var(--plc-space-3);
+	padding: var(--plc-space-3) var(--plc-space-2);
+	min-height: var(--plc-touch);
+	border-radius: var(--plc-radius-sm);
+}
+
+#app-content.plc-app .plc-deadline-list__link {
+	/* The link is a flex item inside display:flex __item — without flex+min-width:0
+	   it cannot shrink below min-content width and overflows narrow viewports. */
+	flex: 1 1 0;
+	min-width: 0;
+	text-decoration: none;
+	color: var(--plc-text);
+}
+
+#app-content.plc-app .plc-deadline-list__link:hover {
+	background: var(--plc-bg-soft);
+}
+
+#app-content.plc-app .plc-deadline-list__link:focus-visible {
+	outline: var(--plc-focus);
+	outline-offset: var(--plc-focus-offset);
+}
+
+#app-content.plc-app .plc-deadline-list__title {
+	font-weight: 600;
+	flex-shrink: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#app-content.plc-app .plc-deadline-list__meta {
+	font-size: var(--plc-fs-sm);
+	color: var(--plc-muted);
+	/* Long meta text must ellipsize — without min-width:0 the flex item
+	   can't shrink below content width and shoves the status badge
+	   (flex-shrink:0, margin-inline-start:auto) fully off the card. */
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#app-content.plc-app .plc-deadline-list__link .plc-badge,
+#app-content.plc-app .plc-deadline-list__item > .plc-badge {
+	margin-inline-start: auto;
+	flex-shrink: 0;
+}
+
+/* ── Contract hero (detail header) ─────────────────────────── */
+
+#app-content.plc-app .plc-hero {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-4);
+	align-items: flex-start;
+	justify-content: space-between;
+	background: var(--plc-bg-card);
+	border: 1px solid var(--plc-border);
+	border-radius: var(--plc-radius-lg);
+	padding: var(--plc-space-5);
+}
+
+#app-content.plc-app .plc-hero__main { min-width: 0; flex: 1 1 240px; }
+
+#app-content.plc-app .plc-hero__title {
+	margin: 0 0 var(--plc-space-1);
+	font-size: var(--plc-fs-xl);
+	line-height: var(--plc-line-tight);
+	/* Headings keep normal word breaks — anywhere tears mid-word on
+	   full lines (family defect nw-vis-mobile-h1-midword-break). */
+	overflow-wrap: break-word;
+	hyphens: auto;
+}
+
+#app-content.plc-app .plc-hero__meta {
+	margin: 0 0 var(--plc-space-2);
+	color: var(--plc-muted);
+}
+
+#app-content.plc-app .plc-hero__badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-2);
+}
+
+#app-content.plc-app .plc-hero__deadline {
+	flex: 0 1 auto;
+	min-width: 200px;
+	background: var(--plc-bg-soft);
+	border: 1px solid var(--plc-border);
+	border-radius: var(--plc-radius-md);
+	padding: var(--plc-space-3) var(--plc-space-4);
+}
+
+#app-content.plc-app .plc-hero__cancel-by {
+	margin: 0;
+	font-size: var(--plc-fs-lg);
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	gap: var(--plc-space-2);
+}
+
+#app-content.plc-app .plc-hero__deadline-note {
+	margin: var(--plc-space-1) 0 0;
+	font-size: var(--plc-fs-sm);
+	color: var(--plc-muted);
+}
+
+#app-content.plc-app .plc-detail-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-2);
+	margin-block: var(--plc-space-3);
+}
+
+/* ── Definition list (detail facts) ────────────────────────── */
+
+#app-content.plc-app .plc-dl {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.plc-app .plc-dl__row {
+	display: flex;
+	gap: var(--plc-space-3);
+	padding: var(--plc-space-2) 0;
+	border-bottom: 1px solid var(--plc-border);
+}
+
+#app-content.plc-app .plc-dl__row:last-child { border-bottom: none; }
+
+#app-content.plc-app .plc-dl__row dt {
+	flex: 0 0 9rem;
+	font-weight: 600;
+	color: var(--plc-muted);
+	font-size: var(--plc-fs-sm);
+	align-self: center;
+	/* NC core pins dl dt at 130px + nowrap + end-align (apps.css); the pin
+	   clips real labels. Logical-start text + wrap; flex-basis owns the box. */
+	width: auto;
+	max-width: 100%;
+	padding: 0;
+	text-align: start;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+#app-content.plc-app .plc-dl__row dd {
+	margin: 0;
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+
+#app-content.plc-app .plc-cost-rollup {
+	margin: 0;
+	font-size: var(--plc-fs-lg);
+	font-weight: 700;
+	font-variant-numeric: var(--plc-tab-num);
+}
+
+/* ── Document + event lists ────────────────────────────────── */
+
+#app-content.plc-app .plc-doc-list,
+#app-content.plc-app .plc-event-list {
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+#app-content.plc-app .plc-doc-list { list-style: none; }
+#app-content.plc-app .plc-event-list { padding-inline-start: var(--plc-space-5); }
+
+#app-content.plc-app .plc-doc-list__item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--plc-space-2);
+	padding: var(--plc-space-2) 0;
+	border-bottom: 1px solid var(--plc-border);
+}
+
+#app-content.plc-app .plc-doc-list__item:last-child { border-bottom: none; }
+#app-content.plc-app .plc-doc-list__name {
+	font-weight: 600;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	flex: 1 1 160px;
+}
+
+#app-content.plc-app .plc-event-list__item {
+	padding: var(--plc-space-1) 0;
+	display: flex;
+	gap: var(--plc-space-3);
+	align-items: baseline;
+}
+
+#app-content.plc-app .plc-event-list__type { font-weight: 600; }
+
+/* ── Pickers (combobox + chips) ────────────────────────────── */
+
+:is(#app-content.plc-app, .plc-dialog) .plc-picker {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-2);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-picker__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--plc-space-2);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-picker__chips:empty { display: none; }
+
+:is(#app-content.plc-app, .plc-dialog) .plc-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--plc-space-1);
+	padding: var(--plc-space-1) var(--plc-space-2) var(--plc-space-1) var(--plc-space-3);
+	border: 1px solid var(--plc-border-strong);
+	border-radius: var(--plc-radius-pill);
+	background: var(--plc-bg-soft);
+	font-size: var(--plc-fs-sm);
+	max-width: 100%;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-chip__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-chip__remove {
+	min-width: var(--plc-touch);
+	min-height: var(--plc-touch);
+	margin: calc(-1 * var(--plc-space-1)) calc(-1 * var(--plc-space-1)) calc(-1 * var(--plc-space-1)) 0;
+	border: none;
+	background: transparent;
+	color: var(--plc-muted);
+	font-size: var(--plc-fs-lg);
+	line-height: 1;
+	cursor: pointer;
+	border-radius: var(--plc-radius-pill);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-chip__remove:hover { color: var(--plc-danger-ink); }
+:is(#app-content.plc-app, .plc-dialog) .plc-chip__remove:focus-visible {
+	outline: var(--plc-focus);
+	outline-offset: var(--plc-focus-offset);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-picker__results {
+	position: absolute;
+	inset-inline: 0;
+	top: 100%;
+	z-index: 20;
+	margin: var(--plc-space-1) 0 0;
+	padding: var(--plc-space-1);
+	list-style: none;
+	background: var(--plc-bg-card);
+	border: 1px solid var(--plc-border-strong);
+	border-radius: var(--plc-radius-md);
+	box-shadow: var(--plc-shadow-md);
+	max-height: 16rem;
+	overflow-y: auto;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-picker__result {
+	padding: var(--plc-space-2) var(--plc-space-3);
+	min-height: var(--plc-touch);
+	display: flex;
+	align-items: center;
+	border-radius: var(--plc-radius-sm);
+	cursor: pointer;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-picker__result:hover,
+:is(#app-content.plc-app, .plc-dialog) .plc-picker__result:focus {
+	background: var(--plc-tint-info);
+	outline: none;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-picker__empty {
+	padding: var(--plc-space-2) var(--plc-space-3);
+	min-height: var(--plc-touch);
+	display: flex;
+	align-items: center;
+	border-radius: var(--plc-radius-sm);
+	color: var(--plc-muted);
+	font-style: italic;
+	cursor: default;
+}
+
+/* ── Callouts (reuses tint tokens; border + icon, not color-only) ── */
+
+:is(#app-content.plc-app, .plc-dialog) .plc-callout {
+	border: 1px solid var(--plc-border);
+	border-inline-start: 4px solid var(--plc-primary);
+	border-radius: var(--plc-radius-md);
+	padding: var(--plc-space-4);
+	margin-block: var(--plc-space-4);
+	background: var(--plc-tint-info);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-callout--warning {
+	border-inline-start-color: var(--color-warning, #eca700);
+	background: var(--plc-tint-warning);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-callout__title {
+	margin: 0 0 var(--plc-space-2);
+	font-size: var(--plc-fs-lg);
+}
+
+/* ── Misc text / state helpers ─────────────────────────────── */
+
+:is(#app-content.plc-app, .plc-dialog) .plc-empty {
+	padding: var(--plc-space-5);
+	text-align: center;
+	color: var(--plc-muted);
+	background: var(--plc-bg-soft);
+	border: 1px dashed var(--plc-border-strong);
+	border-radius: var(--plc-radius-md);
+	margin: 0;
+}
+/* One frame per surface: inside a panel or card the dashed box becomes
+   box-in-a-box. Strip the chrome there; standalone list empties keep it. */
+#app-content.plc-app .plc-panel .plc-empty,
+#app-content.plc-app .plc-card .plc-empty {
+	background: none;
+	border: none;
+	padding: var(--plc-space-3) var(--plc-space-2);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-loading {
+	padding: var(--plc-space-5);
+	color: var(--plc-muted);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-muted { color: var(--plc-muted); }
+:is(#app-content.plc-app, .plc-dialog) .plc-text--danger { color: var(--plc-danger-ink); }
+
+:is(#app-content.plc-app, .plc-dialog) .plc-link {
+	color: var(--plc-primary);
+	text-decoration: none;
+	font-weight: 600;
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-link:hover { text-decoration: underline; }
+:is(#app-content.plc-app, .plc-dialog) .plc-link:focus-visible {
+	outline: var(--plc-focus);
+	outline-offset: var(--plc-focus-offset);
+	border-radius: var(--plc-radius-sm);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-copy-row {
+	display: flex;
+	gap: var(--plc-space-2);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-copy-row .plc-input { flex: 1; }
+
+#app-content.plc-app .plc-steps {
+	margin: 0;
+	padding-inline-start: var(--plc-space-5);
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-2);
+}
+
+:is(#app-content.plc-app, .plc-dialog) .plc-import-result { margin-block-start: var(--plc-space-4); }
+
+/* ── Native dialog (party modal) ───────────────────────────── */
+
+dialog.plc-dialog {
+	border: 1px solid var(--plc-border-strong);
+	border-radius: var(--plc-radius-lg);
+	padding: var(--plc-space-5);
+	width: min(34rem, calc(100vw - 2 * var(--plc-space-4)));
+	max-height: 85dvh;
+	overflow-y: auto;
+	background: var(--plc-bg-card);
+	color: var(--plc-text);
+}
+
+dialog.plc-dialog::backdrop {
+	background: var(--plc-scrim);
+}
+
+dialog.plc-dialog form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-3);
+}
+
+.plc-dialog__title {
+	margin: 0 0 var(--plc-space-2);
+	font-size: var(--plc-fs-xl);
+}
+
+/* ── Responsive: tables scroll; hero + toolbar stack on phones ── */
+
+@media (max-width: 768.98px) {
+	/* ≤768px (Nextcloud mobile boundary): row-action buttons get the same
+	   44px touch floor as primary controls — 36px is a desktop-pointer
+	   compromise, unusable on touchscreens. */
+	.plc-btn--small { min-height: var(--plc-touch, 44px); min-width: var(--plc-touch, 44px); }
+	/* Filter chips are buttons too — same 44px floor on touch. */
+	.plc-chip--filter { min-height: var(--plc-touch, 44px); }
+
+	#app-content.plc-app .plc-hero { flex-direction: column; }
+	#app-content.plc-app .plc-hero__deadline { width: 100%; }
+	#app-content.plc-app .plc-dl__row { flex-direction: column; gap: 0; }
+	#app-content.plc-app .plc-dl__row dt { flex-basis: auto; }
+	:is(#app-content.plc-app, .plc-dialog) .plc-inline-form { flex-direction: column; align-items: stretch; }
+	:is(#app-content.plc-app, .plc-dialog) .plc-inline-form .plc-input,
+	:is(#app-content.plc-app, .plc-dialog) .plc-inline-form .plc-select { width: 100%; max-width: 100%; }
+}
+
+/* ── Forced colors + reduced motion ────────────────────────── */
+
+@media (forced-colors: active) {
+	#app-content.plc-app .plc-panel,
+	#app-content.plc-app .plc-stat,
+	#app-content.plc-app .plc-hero,
+	:is(#app-content.plc-app, .plc-dialog) .plc-check,
+	:is(#app-content.plc-app, .plc-dialog) .plc-chip,
+	:is(#app-content.plc-app, .plc-dialog) .plc-callout,
+	:is(#app-content.plc-app, .plc-dialog) .plc-picker__results {
+		border: 1px solid ButtonBorder;
+	}
+	:is(#app-content.plc-app, .plc-dialog) .plc-check:has(input:checked) {
+		outline: 2px solid Highlight;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#app-content.plc-app .plc-deadline-list__link,
+	:is(#app-content.plc-app, .plc-dialog) .plc-picker__result,
+	:is(#app-content.plc-app, .plc-dialog) .plc-chip__remove {
+		transition: none;
+	}
+}
+
+/* ── Shell additions: dialog internals + filter summary ────── */
+
+.plc-dialog__form {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	min-width: 0;
+}
+
+.plc-dialog__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--plc-space-3);
+	padding-block-end: var(--plc-space-3);
+	border-bottom: 1px solid var(--plc-border);
+}
+
+.plc-dialog__close {
+	/* 44px touch target, icon-only */
+	min-width: var(--plc-touch, 44px);
+	min-height: var(--plc-touch, 44px);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: var(--plc-fs-xl);
+	line-height: 1;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: var(--plc-radius-sm);
+	color: var(--plc-muted);
+	cursor: pointer;
+}
+
+.plc-dialog__close:hover {
+	background: var(--plc-bg-soft);
+	color: var(--plc-text);
+}
+
+.plc-dialog__close:focus-visible {
+	outline: 3px solid var(--color-primary-element);
+	outline-offset: -2px;
+}
+
+/* Overlay armor (overlay_toast_button_armor_gap): the close is a <button> on
+ * a body-mounted overlay — core repaints width/margin/padding/border on
+ * button:not(.button-vue,[class^=vs__]) (0,1,1) and margin on
+ * :not(.app-navigation-entry-button) (0,2,1). Pin the repainted properties
+ * !important on overlay-scoped selectors. */
+dialog.plc-dialog button.plc-dialog__close,
+.plc-dialog button.plc-dialog__close,
+[role="dialog"] button.plc-dialog__close,
+[role="alertdialog"] button.plc-dialog__close {
+	width: auto !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: transparent !important;
+	border: 1px solid transparent !important;
+	border-radius: var(--plc-radius-sm);
+	min-width: var(--plc-touch);
+	min-height: var(--plc-touch);
+}
+
+.plc-dialog__body {
+	padding-block: var(--plc-space-4);
+	display: flex;
+	flex-direction: column;
+	gap: var(--plc-space-4);
+	overflow-y: auto;
+	min-height: 0;
+}
+
+.plc-dialog__text {
+	margin: 0;
+	color: var(--plc-text);
+	line-height: var(--plc-line-base, 1.45);
+}
+
+.plc-dialog__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--plc-space-3);
+	padding-block-start: var(--plc-space-4);
+	border-top: 1px solid var(--plc-border);
+}
+
+dialog.plc-dialog--wide {
+	width: min(52rem, calc(100vw - 2 * var(--plc-space-4)));
+}
+
+/* Active-filter summary under a plc-filter-panel (§3.6b) */
+#app-content.plc-app .plc-filter-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--plc-space-2);
+	padding: var(--plc-space-3) var(--plc-space-5);
+	border-top: 1px dashed var(--plc-border);
+}
+
+#app-content.plc-app .plc-filter-summary__label {
+	font-size: var(--plc-fs-sm);
+	font-weight: 600;
+	color: var(--plc-muted);
+}
+
+#app-content.plc-app .plc-chip--filter {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--plc-space-1);
+	min-height: 32px;
+	padding: 0 var(--plc-space-3);
+	border: 1px solid var(--plc-form-border, var(--color-border-maxcontrast));
+	border-radius: 999px;
+	background: var(--plc-bg-soft);
+	color: var(--plc-text);
+	font-size: var(--plc-fs-sm);
+	cursor: pointer;
+}
+
+#app-content.plc-app .plc-chip--filter:hover { background: var(--plc-bg-hover, var(--color-background-hover)); }
+
+@media (max-width: 768.98px) {
+	.plc-dialog__actions { flex-direction: column-reverse; align-items: stretch; }
+	.plc-dialog__actions .plc-btn { width: 100%; }
+}

@@ -1,0 +1,292 @@
+/* Auto-adapted from arbeitszeitcheck/css/common/tokens.css for the Check-family shell. Do not invent divergent layout rules here. */
+/*
+ * PlanCheck design tokens (--plc-*).
+ * Colors derive from Nextcloud theme variables; no raw hex in feature CSS.
+ * Spacing/typography on :root; theme colors on body + themed app surfaces
+ * (NC sets --color-* on body [data-theme-*]).
+ */
+:root {
+	--plc-space-1: 4px;
+	--plc-space-2: 8px;
+	--plc-space-3: 12px;
+	--plc-space-4: 16px;
+	--plc-space-5: 24px;
+	--plc-space-6: 32px;
+	--plc-space-7: 48px;
+	--plc-space-8: 64px;
+
+	/* Legacy --space-* aliases used by ported AZC layout/dialog sheets */
+	--space-1: var(--plc-space-1);
+	--space-2: var(--plc-space-2);
+	--space-3: var(--plc-space-3);
+	--space-4: var(--plc-space-4);
+	--space-5: var(--plc-space-5);
+	--space-6: var(--plc-space-6);
+	--space-7: var(--plc-space-7);
+	--space-8: var(--plc-space-8);
+	--space-10: 80px;
+	--space-12: 96px;
+
+	/* Radii — design-system scale, bound to NC --border-radius-* when present */
+	--plc-radius-sm: var(--border-radius, 6px);
+	--plc-radius-md: var(--border-radius-element, var(--border-radius-large, 12px));
+	--plc-radius-lg: var(--border-radius-large, 16px);
+	--plc-radius-pill: var(--border-radius-pill, 999px);
+
+	/* Legacy --radius-* used by ported app-layout / dialogs sheets */
+	--radius-base: var(--plc-radius-sm);
+	--radius-lg: var(--plc-radius-md);
+	--radius-xl: var(--plc-radius-lg);
+	--radius-2xl: var(--plc-radius-lg);
+	--radius-full: var(--plc-radius-pill);
+
+	/* Floor 0.875rem (14px) — no type below 14px on mobile (responsive directive) */
+	--plc-fs-xs: 0.875rem;
+	--plc-fs-sm: 0.875rem;
+	--plc-fs-md: 1rem;
+	--plc-fs-lg: 1.125rem;
+	--plc-fs-xl: 1.5rem;
+	--plc-fs-2xl: 1.875rem;
+
+	--plc-line-tight: 1.2;
+	--plc-line-base: 1.45;
+
+	--plc-breakpoint-sm: 480px;
+	--plc-breakpoint-md: 768px;
+	--plc-breakpoint-lg: 1024px;
+
+	/* Inline SVG catalogue (IconCatalog / AzcCatalog) */
+	--plc-icon-sm: 1rem;
+	--plc-icon-md: 1.125rem;
+	--plc-icon-lg: 1.375rem;
+	--plc-icon-well: 2.25rem;
+	--plc-icon-stroke: 2;
+
+	--plc-tab-num: tabular-nums;
+	/* Touch targets (WCAG 2.5.5 / design-system) */
+	--plc-touch: 44px;
+	--plc-touch-lg: 48px;
+
+	/*
+	 * QR / barcode canvas must stay light for scannability in every theme.
+	 * This is the only intentional non-theme surface in PlanCheck feature CSS.
+	 */
+	--plc-qr-canvas: #ffffff;
+}
+
+/*
+ * Theme-dependent tokens MUST resolve where Nextcloud sets --color-* (body /
+ * [data-theme-*]) and on themed app surfaces. Resolving color-mix only on
+ * :root can fall back to light surfaces while text inherits dark-theme ink.
+ */
+body,
+#content.app-plancheck,
+#app-content.plc-app,
+.plc-app,
+.plc-dialog,
+.plc-modal,
+.plc-toast-region,
+.plc-toasts,
+.plc-license-modal {
+	/* Fixed overlays (panels, backdrops, mobile nav) sit below NC #header */
+	--plc-overlay-top: var(--header-height, 50px);
+	--plc-overlay-height: calc(100dvh - var(--header-height, 50px));
+
+	--plc-bg-soft: color-mix(in srgb, var(--color-main-background) 96%, var(--color-main-text) 4%);
+	--plc-bg-card: var(--color-main-background);
+	--plc-bg-stripe: color-mix(in srgb, var(--color-main-background) 92%, var(--color-main-text) 8%);
+	--plc-bg-hover: var(--color-background-hover);
+	--plc-text: var(--color-main-text);
+	--plc-muted: var(--color-text-maxcontrast);
+	/* Muted ink on tinted surfaces (callouts/badges): main-text keeps it
+	   readable where pure maxcontrast washes out on the tint fill. */
+	--plc-muted-on-tint: color-mix(in srgb, var(--color-text-maxcontrast) 55%, var(--color-main-text));
+	/* Monospace for codes/refs (claim numbers, payment refs): NC ships no mono
+	   var, so pin a platform-native stack. */
+	--plc-mono: ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', 'Liberation Mono', Menlo, Consolas, monospace;
+	--plc-border: color-mix(in srgb, var(--color-main-text) 12%, transparent);
+	/* Boundaries of cards/controls/callouts/dialogs need >=3:1 vs the adjacent
+	   surface (WCAG 1.4.11): NC's --color-border-maxcontrast is theme-tuned for
+	   exactly that (dark + high-contrast themes included). The faint 24% mix
+	   measured ~1.3:1 — below the floor in every theme. */
+	--plc-border-strong: var(--color-border-maxcontrast, color-mix(in srgb, var(--color-main-text) 24%, transparent));
+	/* Interactive controls need >=3:1 (WCAG 1.4.11): maxcontrast is NC's own
+	   input border; --color-border / --plc-border stay surface-only. */
+	--plc-form-border: var(--color-border-maxcontrast, var(--plc-border-strong));
+	/* Filled controls (secondary/ghost/summary buttons): the border sits on a
+	   mid-gray fill, so it must read against BOTH fill and page — maxcontrast
+	   lands ~2.9:1 on the 18%-ink secondary fill. Ink-tuned maxcontrast text
+	   token clears 3:1 against both in every theme. */
+	--plc-control-border: var(--color-text-maxcontrast, var(--color-border-maxcontrast, var(--plc-border-strong)));
+
+	/* Primary / focus — track NC accent for custom branding */
+	--plc-primary: var(--color-primary-element);
+	--plc-primary-text: var(--color-primary-element-text);
+	/* Accent used as text/icon ink on surfaces: pure --color-primary-element
+	   drops below WCAG AA 4.5:1 on dark themes (~4.3:1); the dark override
+	   below blends it toward main-text. Fills keep --plc-primary. */
+	--plc-accent-ink: var(--color-primary-element);
+	--plc-focus: 3px solid var(--color-primary-element);
+	--plc-focus-offset: 2px;
+
+	/* Mix with main background — not transparent — so callouts stay visible on all NC themes */
+	--plc-tint-success: color-mix(in srgb, var(--color-success-text, var(--color-success)) 18%, var(--color-main-background));
+	--plc-tint-warning: color-mix(in srgb, var(--color-warning-text, var(--color-warning)) 22%, var(--color-main-background));
+	--plc-tint-danger: color-mix(in srgb, var(--color-error-text, var(--color-error)) 18%, var(--color-main-background));
+	/* Alias used by badges/callouts/toasts — mix into main-bg (never transparent) so dark themes stay visible */
+	--plc-tint-critical: var(--plc-tint-danger);
+	--plc-tint-info: color-mix(in srgb, var(--color-primary-element) 16%, var(--color-main-background));
+
+	/*
+	 * Solid danger CTA fill (design-system §3.3 / WCAG 1.4.3).
+	 * NC 30+ maps --color-error to a pale tint — never put on-fill text on that.
+	 */
+	--plc-danger-fill: var(--color-element-error, var(--color-error));
+	--plc-danger-on-fill: var(--color-primary-element-text, var(--color-primary-text));
+	--plc-danger-ink: var(--color-error-text, var(--color-error));
+
+	/*
+	 * Notification icon wells — pale tint + semantic stroke (see .plc-page-header__icon).
+	 * NC *-text tokens are tuned per theme for contrast on main-background.
+	 */
+	--plc-notif-fg-info: var(--color-primary-element);
+	--plc-notif-fg-warning: var(--color-warning-text, var(--color-warning));
+	--plc-notif-fg-success: var(--color-success-text, var(--color-success));
+	--plc-notif-fg-danger: var(--color-error-text, var(--color-error));
+
+	--plc-shadow-sm: 0 1px 2px color-mix(in srgb, var(--color-main-text) 8%, transparent);
+	--plc-shadow-md: 0 8px 24px color-mix(in srgb, var(--color-main-text) 12%, transparent);
+	--plc-shadow-lg: 0 1rem 3rem color-mix(in srgb, var(--color-main-text) 28%, transparent);
+
+	/* Overlay scrims — theme ink, never hardcoded #000 */
+	--plc-scrim: color-mix(in srgb, var(--color-main-text) 45%, transparent);
+	--plc-scrim-strong: color-mix(in srgb, var(--color-main-text) 55%, transparent);
+
+	/*
+	 * Legacy --plancheck-* aliases (shell dialogs / app-layout ported from AZC).
+	 * Feature CSS should prefer --plc-*; every alias maps to NC/--plc-* so
+	 * undefined custom properties never blank out surfaces in any theme.
+	 */
+	--plancheck-color-modal-background: var(--plc-bg-card);
+	--plancheck-color-modal-border: var(--plc-border);
+	--plancheck-color-modal-footer-background: var(--plc-bg-soft);
+	--plancheck-color-background: var(--color-main-background);
+	--plancheck-color-background-elevated: var(--plc-bg-card);
+	--plancheck-color-background-secondary: var(--plc-bg-soft);
+	--plancheck-color-background-tertiary: var(--plc-bg-soft);
+	--plancheck-color-text: var(--plc-text);
+	--plancheck-color-text-muted: var(--plc-muted);
+	--plancheck-color-text-maxcontrast: var(--plc-muted);
+	--plancheck-color-text-secondary: var(--plc-muted);
+	--plancheck-color-text-tertiary: var(--plc-muted);
+	--plancheck-color-primary: var(--color-primary-element);
+	--plancheck-color-primary-element: var(--color-primary-element);
+	--plancheck-color-primary-light: color-mix(in srgb, var(--color-primary-element) 28%, transparent);
+	--plancheck-color-border: var(--plc-border);
+	--plancheck-color-border-focus: var(--color-primary-element);
+	--plancheck-color-border-warning: var(--color-warning-text, var(--color-warning));
+	--plancheck-color-error: var(--plc-danger-ink);
+	--plancheck-color-error-light: color-mix(in srgb, var(--plc-danger-ink) 28%, transparent);
+	--plancheck-color-success-light: color-mix(in srgb, var(--color-success-text, var(--color-success)) 28%, transparent);
+	--plancheck-color-warning-light: color-mix(in srgb, var(--color-warning-text, var(--color-warning)) 28%, transparent);
+	--plancheck-color-form-required: var(--plc-danger-ink);
+	--plancheck-color-form-label: var(--plc-text);
+	--plancheck-color-form-background: var(--color-main-background);
+	--plancheck-color-form-border: var(--color-border-maxcontrast, var(--plc-border-strong));
+	--plancheck-color-form-border-focus: var(--color-primary-element);
+	--plancheck-color-form-border-error: var(--plc-danger-ink);
+	--plancheck-color-form-border-success: var(--color-success-text, var(--color-success));
+	--plancheck-color-table-border: var(--plc-border);
+	--plancheck-color-table-header-background: var(--color-background-dark, var(--plc-bg-stripe));
+	--plancheck-font-family-sans: var(--font-face, inherit);
+	--plancheck-font-size-sm: var(--plc-fs-sm);
+	--plancheck-font-size-base: var(--plc-fs-md);
+	--plancheck-font-size-lg: var(--plc-fs-lg);
+	--plancheck-font-size-xl: var(--plc-fs-xl);
+	--plancheck-font-size-3xl: var(--plc-fs-2xl);
+	--plancheck-font-weight-medium: 500;
+	--plancheck-font-weight-semibold: 600;
+	--plancheck-font-weight-bold: 700;
+	--plancheck-letter-spacing-tight: -0.02em;
+	--plancheck-line-height-tight: var(--plc-line-tight);
+	--plancheck-line-height-normal: var(--plc-line-base);
+	--plancheck-line-height-relaxed: 1.6;
+}
+
+/* Bright accent fills on dark themes fail AA with white ink — darken fill + use main-text. */
+body[data-theme-dark],
+body[data-theme-dark-highcontrast],
+body[data-theme-dark] #content.app-plancheck,
+body[data-theme-dark-highcontrast] #content.app-plancheck {
+	--plc-danger-fill: color-mix(
+		in srgb,
+		var(--color-element-error, var(--color-error)) 40%,
+		var(--color-main-background)
+	);
+	--plc-danger-on-fill: var(--color-main-text);
+	--plc-accent-ink: color-mix(in srgb, var(--color-primary-element) 70%, var(--color-main-text));
+}
+
+/* NC high-contrast themes: stronger borders / shadows for 3:1 UI chrome */
+body[data-theme-light-highcontrast],
+body[data-theme-dark-highcontrast],
+body[data-theme-light-highcontrast] #content.app-plancheck,
+body[data-theme-dark-highcontrast] #content.app-plancheck {
+	--plc-border: color-mix(in srgb, var(--color-main-text) 32%, transparent);
+	/* HC themes push --color-border-maxcontrast to near-ink — keep it first so
+	   boundary chrome stays >=3:1 against HC surfaces. */
+	--plc-border-strong: var(--color-border-maxcontrast, color-mix(in srgb, var(--color-main-text) 48%, transparent));
+	--plc-shadow-sm: 0 0 0 1px var(--plc-border-strong);
+	--plc-shadow-md: 0 0 0 2px var(--plc-border-strong);
+	--plancheck-color-border: var(--plc-border);
+	--plancheck-color-modal-border: var(--plc-border);
+}
+
+@media (prefers-contrast: more) {
+	:root {
+		--plc-icon-stroke: 2.25;
+	}
+
+	body,
+	#content.app-plancheck,
+	#app-content.plc-app,
+	.plc-app,
+	.plc-dialog,
+	.plc-modal,
+	.plc-toast-region,
+	.plc-toasts,
+	.plc-license-modal {
+		--plc-border: color-mix(in srgb, var(--color-main-text) 28%, transparent);
+		--plc-border-strong: var(--color-border-maxcontrast, color-mix(in srgb, var(--color-main-text) 40%, transparent));
+		--plc-shadow-sm: 0 0 0 1px var(--plc-border-strong);
+		--plc-shadow-md: 0 0 0 1px var(--plc-border-strong);
+	}
+}
+
+/* Alias for dead-name ref (literal fallback masked it). */
+body {
+	--plc-bg: var(--plc-bg-card);
+}
+
+/*
+ * Native checkboxes, radios, and other UA widgets inherit color-scheme.
+ * Without this they follow the operating system, so a light Nextcloud on a
+ * dark Mac paints dark boxes. Explicit light/dark themes win; "system default"
+ * is left alone so it can still follow the OS.
+ * (NC also emits a color-scheme meta for forced themes — this is the
+ * belt-and-suspenders CSS pin for themes/contexts where it does not reach.)
+ */
+body[data-theme-light],
+body[data-theme-light-highcontrast],
+body.theme--light,
+body.theme--light-highcontrast {
+	color-scheme: light;
+}
+
+body[data-theme-dark],
+body[data-theme-dark-highcontrast],
+body.theme--dark,
+body.theme--dark-highcontrast,
+html[data-theme="dark"] {
+	color-scheme: dark;
+}
