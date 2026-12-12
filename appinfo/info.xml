@@ -2,13 +2,13 @@
 <!-- SPDX-FileCopyrightText: 2026 Alexander Mäule <info@software-by-design.de> SPDX-License-Identifier: AGPL-3.0-or-later -->
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
  <id>plancheck</id><name>PlanCheck</name>
- <summary>Kanban boards inside Nextcloud — with ProjectCheck time booking, guest portal and evidence chain</summary>
- <summary lang="de">Kanban-Boards in Nextcloud — mit ProjectCheck-Zeiterfassung, Gästeportal und Beweiskette</summary>
+ <summary>Kanban boards inside Nextcloud, with ProjectCheck time booking, guest portal and evidence chain</summary>
+ <summary lang="de">Kanban-Boards in Nextcloud, mit ProjectCheck-Zeiterfassung, Gästeportal und Beweiskette</summary>
  <description><![CDATA[# PlanCheck
 
-Boards, columns and cards inside your Nextcloud — shareable with users and groups, bookable time into ProjectCheck, guest portal for external collaborators, optional hash-chained evidence log.
+Boards, columns and cards inside your Nextcloud, shareable with users and groups, bookable time into ProjectCheck, guest portal for external collaborators, optional hash-chained evidence log.
 
-Free AGPL core board. Licensed PLC2 surfaces: guest portal, evidence chain, companion app.]]></description>
+Free AGPL core board. Licensed surfaces: guest portal, evidence chain, companion app.]]></description>
  <version>0.1.0</version><licence>agpl</licence>
  <author mail="info@software-by-design.de" homepage="https://software-by-design.de">Alexander Mäule</author>
  <namespace>PlanCheck</namespace><category>organization</category>
