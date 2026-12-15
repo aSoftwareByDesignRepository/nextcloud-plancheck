@@ -38,6 +38,17 @@
 		return out;
 	}
 
+	// Plural-aware translate: form selection delegates to
+	// OC.L10N.translatePlural (catalog array values keyed by the
+	// singular); %d substitution stays at the call site, same
+	// .replace pattern as t().
+	function n(textSingular, textPlural, count) {
+		if (window.OC && OC.L10N && OC.L10N.translatePlural) {
+			return OC.L10N.translatePlural('plancheck', textSingular, textPlural, count, []);
+		}
+		return count === 1 ? textSingular : textPlural;
+	}
+
 	function esc(s) {
 		var d = document.createElement('div');
 		d.textContent = (s === null || s === undefined) ? '' : String(s);
@@ -285,24 +296,47 @@
 		   own overflow + max-height — it can only be *scrolled* into view,
 		   never shown whole. Render it position:fixed against the viewport
 		   instead (top layer escapes every overflow ancestor), anchored to
-		   the picker's bottom edge; re-anchor while open on scroll/resize. */
-		var dlg = input.closest('dialog');
+		   the picker's bottom edge; re-anchor while open on scroll/resize.
+		   The dialog ancestor is looked up LAZILY on every anchor: callers
+		   routinely init the picker while building the dialog body, before
+		   the body sits inside any <dialog> — a captured closest() is null
+		   forever and the dropdown stays clipped (MemoCheck refcard picker,
+		   owner report 2026-12-11: results sliver behind the dialog buttons).
+		   When the space below is too small the list flips above the input
+		   instead of overflowing the viewport bottom. */
+		var anchored = false;
+		function inDialog() {
+			return !!(input.closest && input.closest('dialog'));
+		}
 		function anchorResults() {
-			if (!dlg) return;
+			if (!inDialog() || !results.parentElement) return;
 			var r = results.parentElement.getBoundingClientRect();
+			var below = window.innerHeight - r.bottom - 8;
+			var above = r.top - 8;
 			results.style.position = 'fixed';
 			results.style.left = r.left + 'px';
 			results.style.right = 'auto';
 			results.style.width = r.width + 'px';
-			results.style.top = r.bottom + 'px';
-			results.style.maxHeight = Math.max(96, window.innerHeight - r.bottom - 8) + 'px';
-			document.addEventListener('scroll', anchorResults, true);
-			window.addEventListener('resize', anchorResults);
+			if (below < 160 && above > below) {
+				results.style.top = 'auto';
+				results.style.bottom = (window.innerHeight - r.top) + 'px';
+				results.style.maxHeight = Math.max(96, above) + 'px';
+			} else {
+				results.style.bottom = 'auto';
+				results.style.top = r.bottom + 'px';
+				results.style.maxHeight = Math.max(96, below) + 'px';
+			}
+			if (!anchored) {
+				anchored = true;
+				document.addEventListener('scroll', anchorResults, true);
+				window.addEventListener('resize', anchorResults);
+			}
 		}
 		function unanchorResults() {
-			if (!dlg) return;
+			if (!anchored && results.style.position !== 'fixed') return;
+			anchored = false;
 			results.style.position = results.style.left = results.style.right =
-				results.style.width = results.style.top = results.style.maxHeight = '';
+				results.style.width = results.style.top = results.style.bottom = results.style.maxHeight = '';
 			document.removeEventListener('scroll', anchorResults, true);
 			window.removeEventListener('resize', anchorResults);
 		}
@@ -402,6 +436,7 @@
 	}
 
 	function busyGuard(btn) {
+		if (!btn) return { tryStart: function () { return true; }, end: function () {} };
 		var inFlight = false;
 		return {
 			tryStart: function () {
@@ -478,10 +513,18 @@
 	}
 
 	/**
-	 * openDialog({ title, body, submitLabel, cancelLabel, danger, wide, onSubmit })
+	 * openDialog({ title, body, submitLabel, cancelLabel, danger, wide, noDirtyGuard, hideSubmit, onSubmit })
 	 * body: Node | HTML string. onSubmit(formData, close) may return a Promise —
 	 * rejection keeps the dialog open and reports via handleError.
-	 * Returns { dialog, close }.
+	 * noDirtyGuard: true suppresses the unsaved-changes prompt on
+	 * Escape/Cancel/close (e.g. re-auth prompts with nothing to lose).
+	 * hideSubmit: true renders no submit button (read-only/detail dialogs
+	 * whose actions fire immediately); the footer is Cancel only and
+	 * implicit form submission (Enter in a field) is ignored.
+	 * Returns { dialog, body, close, markClean } — markClean() resets the
+	 * dirty flag after app code replaces the dialog contents in place
+	 * (refresh refill), so the guard never asks about edits that no
+	 * longer exist. Typing again re-arms it via the form input listener.
 	 */
 	function openDialog(cfg) {
 		cfg = cfg || {};
@@ -502,26 +545,29 @@
 		else if (cfg.body) body.appendChild(cfg.body);
 		var foot = el('div', { class: 'plc-dialog__actions' });
 		var cancel = el('button', { type: 'button', class: 'plc-btn plc-btn--secondary', text: cfg.cancelLabel || t('Cancel') });
-		var submit = el('button', {
+		var submit = cfg.hideSubmit ? null : el('button', {
 			type: 'submit',
 			class: 'plc-btn ' + (cfg.danger ? 'plc-btn--danger' : 'plc-btn--primary'),
 			text: cfg.submitLabel || t('Save')
 		});
-		foot.appendChild(cancel); foot.appendChild(submit);
+		foot.appendChild(cancel);
+		if (submit) foot.appendChild(submit);
 		form.appendChild(head); form.appendChild(body); form.appendChild(foot);
 		dlg.appendChild(form);
 		document.body.appendChild(dlg);
 
-		var api = { dialog: dlg, body: body, close: function (v) { closeDialog(dlg, v); } };
+		var api = { dialog: dlg, body: body, close: function (v) { closeDialog(dlg, v); }, markClean: function () { dirty = false; } };
 		var guard = busyGuard(submit);
-		var submitLabel = submit.textContent;
+		var submitLabel = submit ? submit.textContent : '';
 
 		// Dirty-close guard: Escape / cancel with unsaved edits asks first.
+		// noDirtyGuard opts out entirely (re-auth prompts: nothing to lose).
+		var noDirtyGuard = !!cfg.noDirtyGuard;
 		var dirty = false;
-		form.addEventListener('input', function () { dirty = true; });
+		form.addEventListener('input', function () { if (!noDirtyGuard) dirty = true; });
 		function requestClose(ev) {
 			if (ev && ev.preventDefault) ev.preventDefault();
-			if (dirty) {
+			if (dirty && !noDirtyGuard) {
 				// Native window.confirm is banned — stack a real plc-dialog
 				// on top; only an explicit Discard closes the dirty form.
 				confirmDialog(
@@ -562,6 +608,7 @@
 
 		form.addEventListener('submit', function (ev) {
 			ev.preventDefault();
+			if (!submit) return; // hideSubmit: implicit Enter submission is a no-op
 			// novalidate + method="dialog" suppress native checks — run them
 			// manually and reveal invalid controls hidden in closed disclosures.
 			var invalid = form.querySelector(':invalid');
@@ -593,7 +640,7 @@
 
 		openDialogs.push(dlg);
 		dlg.showModal();
-		var first = body.querySelector('input,select,textarea,button') || submit;
+		var first = body.querySelector('input,select,textarea,button') || submit || cancel;
 		first.focus();
 		if (cfg.onOpen) cfg.onOpen(api);
 		return api;
@@ -671,7 +718,8 @@
 				: el('button', { type: 'button', class: cls, id: d.id || '' });
 			if (d.iconHtml) node.innerHTML = d.iconHtml;
 			node.appendChild(document.createTextNode(d.label));
-			if (!d.href && d.onClick) node.addEventListener('click', d.onClick);
+			if (d.disabled) { node.setAttribute('disabled', 'disabled'); node.setAttribute('aria-disabled', 'true'); }
+			if (!d.href && d.onClick && !d.disabled) node.addEventListener('click', d.onClick);
 			host.appendChild(node);
 		});
 	}
@@ -829,6 +877,7 @@
 		// tf: sprintf-substituting translate (farm gate convention — keeps
 		// placeholder-style call sites distinct from raw OC.L10N.translate).
 		tf: t,
+		n: n,
 		esc: esc,
 		el: el,
 		api: api,

@@ -133,9 +133,17 @@
 	color: var(--color-warning-text, var(--color-warning, #8a6d00));
 }
 
+#app-content.plc-app .plc-badge--warn .plc-badge__dot {
+	background: var(--color-warning-text, var(--color-warning, #8a6d00));
+}
+
 #app-content.plc-app .plc-badge--danger {
 	background: var(--plc-tint-danger);
 	color: var(--color-error-text, var(--color-error));
+}
+
+#app-content.plc-app .plc-badge--danger .plc-badge__dot {
+	background: var(--color-error-text, var(--color-error));
 }
 
 /* ── Buttons (variants beyond shared primary/secondary/danger/ghost/sm) ── */
@@ -807,6 +815,7 @@ dialog.plc-dialog {
 	border: 1px solid var(--plc-border-strong);
 	border-radius: var(--plc-radius-lg);
 	padding: var(--plc-space-5);
+	box-sizing: border-box;
 	width: min(34rem, calc(100vw - 2 * var(--plc-space-4)));
 	max-height: 85dvh;
 	overflow-y: auto;

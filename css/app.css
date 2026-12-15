@@ -593,6 +593,56 @@
 @media (prefers-reduced-motion:reduce){ .plc-kanban-card{transition:none;} .plc-kanban-card:hover{transform:none;} .plc-card__actions{transition:none;} }
 @media (prefers-contrast: more){ .plc-column{border-width:2px; border-top-width:5px; background:var(--plc-bg-card);} .plc-column__header,.plc-column__cards{background:var(--plc-bg-card);} }
 .plc-card-html { overflow-wrap:anywhere; }
+
+/* === Card detail dialog (board.js fillCardDialog) ===
+   The dialog mounts on <body> (native top layer), so #app-content
+   scoping would be dead here — classes are detail-dialog-only. */
+.plc-card-detail { display:flex; flex-direction:column; gap:var(--plc-space-5); min-width:0; }
+.plc-card-detail__meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); gap:var(--plc-space-3) var(--plc-space-4); margin:0; padding:var(--plc-space-4); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); }
+.plc-card-detail__meta-row { display:flex; flex-direction:column; gap:var(--plc-space-1); min-width:0; }
+.plc-card-detail__meta-label { font-size:var(--plc-fs-sm); font-weight:600; color:var(--plc-muted); }
+.plc-card-detail__meta-value { margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:var(--plc-space-2); font-weight:600; overflow-wrap:anywhere; min-width:0; }
+.plc-card-detail__meta-value--overdue { color:var(--plc-danger-ink); }
+.plc-card-detail__assignee { display:inline-flex; align-items:center; gap:var(--plc-space-2); min-width:0; overflow-wrap:anywhere; }
+.plc-card-detail__assignees { gap:var(--plc-space-2) var(--plc-space-3); }
+.plc-card-detail__section { display:flex; flex-direction:column; gap:var(--plc-space-3); min-width:0; }
+.plc-card-detail__section-head { display:flex; align-items:center; flex-wrap:wrap; gap:var(--plc-space-2) var(--plc-space-3); }
+dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0; font-size:var(--plc-fs-lg); font-weight:700; line-height:var(--plc-line-tight); color:var(--plc-text); overflow-wrap:anywhere; }
+.plc-card-detail__count { color:var(--plc-muted); font-size:var(--plc-fs-sm); font-weight:600; }
+.plc-card-detail__empty { margin:0; }
+.plc-card-detail__progress { height:var(--plc-space-2); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-pill); overflow:hidden; }
+.plc-card-detail__progress-fill { height:100%; background:var(--plc-primary); }
+.plc-card-detail__add-row { display:flex; flex-wrap:wrap; gap:var(--plc-space-2); align-items:flex-start; }
+.plc-card-detail__add-row .plc-input { flex:1 1 12rem; min-width:0; }
+.plc-card-detail__actions-row { display:flex; justify-content:flex-end; gap:var(--plc-space-2); flex-wrap:wrap; }
+.plc-card-detail__action-row { display:flex; flex-wrap:wrap; gap:var(--plc-space-2); }
+.plc-card-detail__link { margin:0; font-weight:600; overflow-wrap:anywhere; }
+.plc-card-detail__link-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--plc-space-3); }
+.plc-card-detail__link-form .plc-field { flex:1 1 10rem; min-width:0; }
+.plc-card-detail__booktime-slot:empty { display:none; }
+.plc-card-detail__booktime-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)); gap:var(--plc-space-3); padding:var(--plc-space-4); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); }
+.plc-card-detail__booktime-form .plc-card-detail__actions-row { grid-column:1 / -1; }
+.plc-card-detail__danger { border-top:1px solid var(--plc-border); padding-top:var(--plc-space-4); align-items:flex-start; }
+/* Checklist rows: the shared form-controls inline-flex on
+   label:has(>input) is the alignment owner (checkbox + text, 44px
+   floor, specificity (:is(#content...)) unreachable app-side);
+   width:100% stretches the row to full list width because the
+   shared rule sets no width — no specificity war needed. */
+.plc-checklist__item { min-width:0; }
+.plc-checklist__label { width:100%; box-sizing:border-box; gap:var(--plc-space-3); min-height:var(--plc-touch); padding:var(--plc-space-2) var(--plc-space-3); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); cursor:pointer; }
+.plc-checklist__label:hover { border-color:var(--plc-primary); }
+.plc-checklist__label:focus-within { border-color:var(--plc-primary); }
+.plc-checklist__label:has(>input:disabled) { cursor:default; }
+.plc-checklist__text { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; line-height:var(--plc-line-base); }
+.plc-checklist__label--done .plc-checklist__text { text-decoration:line-through; color:var(--plc-muted); }
+.plc-comments__list { display:flex; flex-direction:column; gap:var(--plc-space-3); }
+.plc-comment { padding:var(--plc-space-3) var(--plc-space-4); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); min-width:0; }
+.plc-comment__head { margin:0 0 var(--plc-space-1); display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--plc-space-2) var(--plc-space-3); overflow-wrap:anywhere; }
+.plc-comment__time { color:var(--plc-muted); font-size:var(--plc-fs-sm); }
+.plc-comment__body { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:480px){ .plc-card-detail__add-row .plc-btn, .plc-card-detail__link-form .plc-btn { flex:1 1 100%; } .plc-card-detail__action-row .plc-btn { flex:1 1 auto; } }
+@media (prefers-contrast: more){ .plc-card-detail__meta,.plc-checklist__label,.plc-comment,.plc-card-detail__booktime-form{ border-width:2px; } }
+@media (forced-colors: active){ .plc-card-detail__progress-fill{ border:1px solid CanvasText; } .plc-checklist__label--done .plc-checklist__text{ text-decoration:line-through; } }
 .plc-activity-list { display:flex; flex-direction:column; gap:var(--plc-space-1); margin:0; padding-inline-start:var(--plc-space-5); }
 .plc-locked { border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius-md); padding:var(--plc-space-4); background:var(--plc-bg-soft); }
 .plc-token-plain { overflow-wrap:anywhere; }
@@ -616,6 +666,7 @@
 .plc-pill-group { display:flex; flex-direction:column; gap:var(--plc-space-1); }
 /* Settings topic tabs (design-system §3.12): one row of text labels,
    2 px primary underline on the active tab only — no fill, border or tint. */
+.plc-settings-tabs { min-width:0; }
 #app-content.plc-app .plc-settings-tabs__row { display:flex; flex-wrap:nowrap; align-items:stretch; gap:var(--plc-space-4); width:100%; min-width:0; overflow-x:auto; margin:0 0 var(--plc-space-4); }
 #app-content.plc-app .plc-settings-tab { display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; margin:0; min-height:var(--plc-touch); min-width:var(--plc-touch); padding:var(--plc-space-2) var(--plc-space-1); border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent; box-shadow:none; color:var(--plc-text); font-size:var(--plc-fs-sm); font-weight:600; line-height:1.2; text-decoration:none; white-space:nowrap; cursor:pointer; }
 #app-content.plc-app .plc-settings-tab:hover { color:var(--plc-primary); background:transparent; border-bottom-color:transparent; text-decoration:none; }

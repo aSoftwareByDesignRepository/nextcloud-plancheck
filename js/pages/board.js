@@ -115,7 +115,10 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
 function findCard(id){ var found=null; (boardData.columns||[]).forEach(function(col){ col.cards.forEach(function(c){ if(c.id===id) found=c; }); }); return found; }
 function cardEl(c,col,canEdit){ var node=el('article',{class:'plc-card plc-kanban-card','data-card-id':String(c.id),tabindex:'0','aria-label':c.title},[]);
  if(canEdit){ node.draggable=true; node.addEventListener('dragstart',function(ev){ ev.dataTransfer.setData('text/plain',String(c.id)); ev.dataTransfer.effectAllowed='move'; node.classList.add('plc-kanban-card--dragging'); }); node.addEventListener('dragend',function(){ node.classList.remove('plc-kanban-card--dragging'); }); }
- node.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); openMove(c); } });
+ /* Bare-card Enter opens Move (documented shortcut); Enter on inner
+    buttons (Open/Move) must reach the button — ev.target is the button
+    then, and hijacking it made detail unreachable by keyboard Enter. */
+ node.addEventListener('keydown',function(ev){ if(ev.key==='Enter'&&ev.target===node){ ev.preventDefault(); openMove(c); } });
  node.addEventListener('click',function(){ openCard(c); });
  node.appendChild(el('h4',{text:c.title}));
  var badges=el('div',{class:'plc-badge-row'},[]);
@@ -142,48 +145,151 @@ function openCard(card){ refreshCard(card.id); }
 function refreshCard(cardId){
  api('/cards/'+cardId).then(function(d){
   var c=d.card;
-  if(cardDlg&&cardDlg.api.dialog.open){
-   cardDlg.card=c;
-   fillCardDialog(cardDlg.api,c);
-   return;
+  var fill=function(){
+   if(cardDlg&&cardDlg.api.dialog.open){
+    cardDlg.card=c;
+    fillCardDialog(cardDlg.api,c);
+    return;
+   }
+   var body=el('div',{id:'plc-card-dialog-body'});
+   /* Detail view has nothing to submit — every action fires immediately —
+      so the kernel renders Cancel only via hideSubmit: one Close button,
+      initial focus lands on it, and Escape works from first paint. */
+   var api2=PLC.openDialog({title:c.title,body:body,wide:true,hideSubmit:true,cancelLabel:t('Close')});
+   cardDlg={api:api2,card:c};
+   api2.dialog.addEventListener('close',function(){ cardDlg=null; });
+   fillCardDialog(api2,c);
+  };
+  /* Label chips render from the board-load labels global; a label created
+     in-session (or assigned via API) is absent there until reload, so the
+     dialog silently dropped its chip. Refetch when this card references
+     label ids the global does not know yet. */
+  var unknownLabel=(c.labelIds||[]).some(function(id){ return !labels.some(function(l){ return l.id===id; }); });
+  if(unknownLabel){
+   return api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; }).catch(function(){}).then(fill);
   }
-  var body=el('div',{id:'plc-card-dialog-body'});
-  var api2=PLC.openDialog({title:c.title,body:body,wide:true,submitLabel:t('Close'),cancelLabel:t('Close'),onSubmit:function(fd,a){ a.close(); return false; }});
-  cardDlg={api:api2,card:c};
-  api2.dialog.addEventListener('close',function(){ cardDlg=null; });
-  fillCardDialog(api2,c);
+  fill();
  }).catch(PLC.handleError);
 }
 function fillCardDialog(api2,c){
- var body=api2.body; body.innerHTML='';
+ /* Refill only our own host (#plc-card-dialog-body from refreshCard).
+    Clearing api2.body would eject that host from the DOM and bookTime()
+    would then append its form to null. */
+ var host=api2.body.querySelector('#plc-card-dialog-body')||api2.body; host.innerHTML='';
  var head=api2.dialog.querySelector('.plc-dialog__title'); if(head) head.textContent=c.title;
  var canEdit=['owner','manager','editor'].indexOf(c.role)>=0;
- var metaParts=[];
- if(c.dueAt) metaParts.push(t('Due')+': '+String(c.dueAt).slice(0,10));
- if(c.startAt) metaParts.push(t('Start')+': '+String(c.startAt).slice(0,10));
- if(c.estMinutes!=null) metaParts.push(t('Estimate')+': '+c.estMinutes+' '+t('Minutes'));
- metaParts.push((c.bookedMinutes||0)+' '+t('Minutes'));
- if(c.assignees&&c.assignees.length) metaParts.push(t('Assignees')+': '+c.assignees.join(', '));
- var labTitles=(c.labelIds||[]).map(function(id){ var l=labels.filter(function(x){return x.id===id;})[0]; return l?l.title:null; }).filter(function(x){return x!==null;});
- if(labTitles.length) metaParts.push(t('Labels')+': '+labTitles.join(', '));
- body.appendChild(el('p',{class:'plc-hint',text:metaParts.join(' \u00b7 ')}));
- body.appendChild(el('div',{class:'plc-card-html',html:c.descriptionHtml||''}));
- if(canEdit){ body.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }})); }
- // checklist
- var ul=el('ul',{class:'plc-checklist'},[]); (c.checkitems||[]).forEach(function(it){ var li=el('li',{},[]); var cb=el('input',{type:'checkbox'}); cb.checked=it.isDone; cb.addEventListener('change',function(){ api('/cards/'+c.id+'/checkitems/'+it.id,{method:'PATCH',json:{isDone:cb.checked,expectedRevision:c.revision}}).then(function(){ refreshCard(c.id); render(); }).catch(function(e){ if(e.status===409){ announce(t('This card was changed. Showing latest.')); refreshCard(c.id); render(); } else PLC.handleError(e); }); }); li.appendChild(cb); li.appendChild(document.createTextNode(' '+it.title)); ul.appendChild(li); }); body.appendChild(ul);
- if(canEdit){ var addIt=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Add checklist item'),onclick:function(){ promptText(t('Checklist item')).then(function(title){ if(title) api('/cards/'+c.id+'/checkitems',{method:'POST',json:{title:title}}).then(function(){ refreshCard(c.id); render(); }); }); }}); body.appendChild(addIt); }
- // comments
- var cl=el('div',{class:'plc-comments'},[]); cl.appendChild(el('h4',{text:t('Comments')})); (c.comments||[]).forEach(function(cm){ cl.appendChild(el('p',{},[el('strong',{text:cm.authorUid}),document.createTextNode(': '+cm.body)])); }); body.appendChild(cl);
- if(canEdit||c.role==='viewer'){ var ta=el('textarea',{'aria-label':t('Comment')}); var cb2=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Comment'),onclick:function(){ api('/cards/'+c.id+'/comments',{method:'POST',json:{body:ta.value}}).then(function(){ refreshCard(c.id); }).catch(PLC.handleError); }}); body.appendChild(ta); body.appendChild(cb2); }
- // links + time + escalate
- if(canEdit){ body.appendChild(el('h4',{text:t('Links')})); (c.links||[]).forEach(function(l){ body.appendChild(el('p',{text:l.available?l.displayLabel:t('Unavailable')})); });
-  var lt=el('select',{'aria-label':t('Target')}); [['projectcheck','project'],['ticketcheck','ticket'],['customercheck','customer']].forEach(function(x){ lt.appendChild(el('option',{value:x[0]+':'+x[1],text:x[0]+' '+x[1]})); });
-  var lid=el('input',{type:'text','aria-label':t('Target ID')}); var lb=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Link'),onclick:function(){ var parts=lt.value.split(':'); api('/cards/'+c.id+'/links',{method:'POST',json:{targetApp:parts[0],targetType:parts[1],targetId:lid.value}}).then(function(){ refreshCard(c.id); }).catch(PLC.handleError); }});
-  body.appendChild(lt); body.appendChild(lid); body.appendChild(lb);
-  if(c.bridgeAvailable){ body.appendChild(el('h4',{text:t('Book time')})); var bt=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Book time'),onclick:function(){ bookTime(c); }}); body.appendChild(bt); }
-  if(c.ticketAvailable){ var escKey='esc-'+c.id+'-'+Date.now()+'-'+Math.floor(Math.random()*1e9); var eb=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Escalate to ticket'),onclick:function(){ confirmDialog(t('Create a ticket from this card?'),function(){ eb.disabled=true; api('/cards/'+c.id+'/escalate',{method:'POST',json:{idempotencyKey:escKey}}).then(function(){ announce(t('Ticket created')); refreshCard(c.id); }).catch(function(e){ eb.disabled=false; PLC.handleError(e); }); }); }}); body.appendChild(eb); }
-  var del=el('button',{type:'button',class:'plc-btn plc-btn--danger',text:t('Archive card'),onclick:function(){ confirmDialog(t('Archive this card?'),function(){ api('/cards/'+c.id,{method:'DELETE',json:{expectedRevision:c.revision}}).then(render).catch(PLC.handleError); }); }}); body.appendChild(del);
+ var root=el('div',{class:'plc-card-detail'},[]);
+ function section(title,headExtra){
+  var s=el('section',{class:'plc-card-detail__section'},[]);
+  var h=el('div',{class:'plc-card-detail__section-head'},[el('h3',{class:'plc-card-detail__title',text:title})]);
+  if(headExtra) h.appendChild(headExtra);
+  s.appendChild(h); root.appendChild(s); return s;
  }
+ /* Meta as labelled fields (was one cryptic hint line that always
+    showed a bare "0 Minutes"). Rows render only when they carry data. */
+ var metaRows=[];
+ function metaRow(label,node){ metaRows.push(el('div',{class:'plc-card-detail__meta-row'},[el('dt',{class:'plc-card-detail__meta-label',text:label}),node])); }
+ var today=new Date().toISOString().slice(0,10);
+ if(c.dueAt){ var dueDate=String(c.dueAt).slice(0,10); var overdue=dueDate<today; var dueNode=el('dd',{class:'plc-card-detail__meta-value'+(overdue?' plc-card-detail__meta-value--overdue':'')},[]); dueNode.appendChild(document.createTextNode(dueDate)); if(overdue) dueNode.appendChild(el('span',{class:'plc-badge plc-badge--danger',text:t('Overdue')})); metaRow(t('Due'),dueNode); }
+ if(c.startAt) metaRow(t('Start'),el('dd',{class:'plc-card-detail__meta-value',text:String(c.startAt).slice(0,10)}));
+ if(c.estMinutes!=null) metaRow(t('Estimate'),el('dd',{class:'plc-card-detail__meta-value',text:c.estMinutes+' '+t('Minutes')}));
+ if(c.bookedMinutes) metaRow(t('Booked'),el('dd',{class:'plc-card-detail__meta-value',text:c.bookedMinutes+' '+t('Minutes')}));
+ if(c.assignees&&c.assignees.length){ var aWrap=el('dd',{class:'plc-card-detail__meta-value plc-card-detail__assignees'},[]); c.assignees.forEach(function(u){ var chip=el('span',{class:'plc-card-detail__assignee'}); chip.appendChild(el('span',{class:'plc-avatar',title:u,'aria-hidden':'true',text:avatarInitials(u)})); chip.appendChild(el('span',{text:u})); aWrap.appendChild(chip); }); metaRow(t('Assignees'),aWrap); }
+ var labObjs=(c.labelIds||[]).map(function(id){ return labels.filter(function(x){return x.id===id;})[0]||null; }).filter(function(x){return x!==null;});
+ if(labObjs.length){ var lWrap=el('dd',{class:'plc-card-detail__meta-value'},[]); labObjs.forEach(function(lab){ var lb2=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb2.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb2.appendChild(document.createTextNode(lab.title)); lWrap.appendChild(lb2); }); metaRow(t('Labels'),lWrap); }
+ if(metaRows.length) root.appendChild(el('dl',{class:'plc-card-detail__meta'},metaRows));
+ /* Description — Edit card owns the section head (one CTA per action),
+    not a loose button between description and checklist. */
+ var editBtn=canEdit?el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }}):null;
+ if(c.descriptionHtml||editBtn){ var dsec=section(t('Description'),editBtn); if(c.descriptionHtml) dsec.appendChild(el('div',{class:'plc-card-html',html:c.descriptionHtml})); else dsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No description yet.')})); }
+ /* Checklist — each item is a real <label> around its checkbox: the
+    shared form-controls alignment only applies to label-wrapped
+    checkboxes, and the label text is the control's accessible name
+    (a bare input + text node had neither alignment nor a name). */
+ var items=c.checkitems||[];
+ if(items.length||canEdit){
+  var doneN=items.filter(function(it){ return it.isDone; }).length;
+  var csec=section(t('Checklist'),items.length?el('span',{class:'plc-card-detail__count',text:t('%s of %s done',[doneN,items.length])}):null);
+  if(items.length){
+   var fill=el('div',{class:'plc-card-detail__progress-fill'}); fill.style.width=Math.round(doneN*100/items.length)+'%';
+   csec.appendChild(el('div',{class:'plc-card-detail__progress',role:'progressbar','aria-label':t('Checklist'),'aria-valuemin':'0','aria-valuemax':String(items.length),'aria-valuenow':String(doneN)},[fill]));
+   var ul=el('ul',{class:'plc-checklist'},[]);
+   items.forEach(function(it){
+    var cb=el('input',{type:'checkbox'}); cb.checked=it.isDone; cb.disabled=!canEdit;
+    cb.addEventListener('change',function(){ api('/cards/'+c.id+'/checkitems/'+it.id,{method:'PATCH',json:{isDone:cb.checked,expectedRevision:c.revision}}).then(function(){ refreshCard(c.id); render(); }).catch(function(e){ if(e.status===409){ announce(t('This card was changed. Showing latest.')); refreshCard(c.id); render(); } else PLC.handleError(e); }); });
+    var lab=el('label',{class:'plc-checklist__label'+(it.isDone?' plc-checklist__label--done':'')},[cb,el('span',{class:'plc-checklist__text',text:it.title})]);
+    ul.appendChild(el('li',{class:'plc-checklist__item'},[lab]));
+   });
+   csec.appendChild(ul);
+  } else csec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No checklist items yet.')}));
+  if(canEdit){
+   /* Inline add — one less stacked prompt dialog. */
+   var newItemInput=el('input',{type:'text',class:'plc-input','aria-label':t('Checklist item'),placeholder:t('New checklist item'),maxlength:'500',autocomplete:'off'});
+   var addBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Add checklist item')}); addBtn.disabled=true;
+   function submitItem(){ var title=newItemInput.value.trim(); if(!title) return; addBtn.disabled=true; api('/cards/'+c.id+'/checkitems',{method:'POST',json:{title:title}}).then(function(){ refreshCard(c.id); render(); }).catch(function(e){ addBtn.disabled=false; PLC.handleError(e); }); }
+   addBtn.addEventListener('click',submitItem);
+   newItemInput.addEventListener('input',function(){ addBtn.disabled=!newItemInput.value.trim(); });
+   newItemInput.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); submitItem(); } });
+   csec.appendChild(el('div',{class:'plc-card-detail__add-row'},[newItemInput,addBtn]));
+  }
+ }
+ /* Comments */
+ var comments=c.comments||[];
+ var cmsec=section(t('Comments'));
+ if(comments.length){
+  var clist=el('div',{class:'plc-comments__list'},[]);
+  comments.forEach(function(cm){
+   var chead=el('p',{class:'plc-comment__head'},[el('strong',{text:cm.authorUid})]);
+   if(cm.createdAt) chead.appendChild(el('span',{class:'plc-comment__time',text:String(cm.createdAt).slice(0,16).replace('T',' ')}));
+   clist.appendChild(el('article',{class:'plc-comment'},[chead,el('p',{class:'plc-comment__body',text:cm.body})]));
+  });
+  cmsec.appendChild(clist);
+ } else cmsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No comments yet.')}));
+ if(canEdit||c.role==='viewer'){
+  var taId='plc-card-comment-'+c.id;
+  var ta=el('textarea',{id:taId,class:'plc-textarea',rows:'3',placeholder:t('Write a comment\u2026')});
+  var postBtn=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Comment'),onclick:function(){ if(!ta.value.trim()){ ta.focus(); return; } postBtn.disabled=true; api('/cards/'+c.id+'/comments',{method:'POST',json:{body:ta.value}}).then(function(){ refreshCard(c.id); }).catch(function(e){ postBtn.disabled=false; PLC.handleError(e); }); }}); postBtn.disabled=true;
+  ta.addEventListener('input',function(){ postBtn.disabled=!ta.value.trim(); });
+  cmsec.appendChild(el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':taId,text:t('Add a comment')}),ta]));
+  cmsec.appendChild(el('div',{class:'plc-card-detail__actions-row'},[postBtn]));
+ }
+ /* Links + bridge actions (editors) */
+ if(canEdit){
+  var lsec=section(t('Links'));
+  (c.links||[]).forEach(function(l){ lsec.appendChild(el('p',{class:'plc-card-detail__link',text:l.available?l.displayLabel:t('Unavailable')})); });
+  var ltId='plc-card-link-target-'+c.id, lidId='plc-card-link-id-'+c.id;
+  var lt=el('select',{id:ltId,class:'plc-select'}); [['projectcheck','project','Project (ProjectCheck)'],['ticketcheck','ticket','Ticket (TicketCheck)'],['customercheck','customer','Customer (CustomerCheck)']].forEach(function(x){ lt.appendChild(el('option',{value:x[0]+':'+x[1],text:t(x[2])})); });
+  var lid=el('input',{type:'text',id:lidId,class:'plc-input',autocomplete:'off'});
+  var lb=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Link'),onclick:function(){ var parts=lt.value.split(':'); lb.disabled=true; api('/cards/'+c.id+'/links',{method:'POST',json:{targetApp:parts[0],targetType:parts[1],targetId:lid.value.trim()}}).then(function(){ refreshCard(c.id); }).catch(function(e){ lb.disabled=false; PLC.handleError(e); }); }}); lb.disabled=true;
+  lid.addEventListener('input',function(){ lb.disabled=!lid.value.trim(); });
+  lsec.appendChild(el('div',{class:'plc-card-detail__link-form'},[
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':ltId,text:t('Target')}),lt]),
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':lidId,text:t('Target ID')}),lid,el('p',{class:'plc-hint',text:t('Enter the ID of the existing object.')})]),
+   lb
+  ]));
+  var actRow=el('div',{class:'plc-card-detail__action-row'},[]);
+  if(c.bridgeAvailable){ actRow.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Book time'),onclick:function(){ bookTime(c); }})); }
+  if(c.ticketAvailable){ var escKey='esc-'+c.id+'-'+Date.now()+'-'+Math.floor(Math.random()*1e9); var eb=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Escalate to ticket'),onclick:function(){ confirmDialog(t('Create a ticket from this card?'),function(){ eb.disabled=true; api('/cards/'+c.id+'/escalate',{method:'POST',json:{idempotencyKey:escKey}}).then(function(){ announce(t('Ticket created')); refreshCard(c.id); }).catch(function(e){ eb.disabled=false; PLC.handleError(e); }); }); }}); actRow.appendChild(eb); }
+  if(actRow.children.length) lsec.appendChild(actRow);
+  lsec.appendChild(el('div',{class:'plc-card-detail__booktime-slot'},[]));
+  /* Destructive last, visually separated — never inline with the
+     everyday Book/Escalate actions. */
+  var del=el('button',{type:'button',class:'plc-btn plc-btn--danger',text:t('Archive card'),onclick:function(){ confirmDialog(t('Archive this card?'),function(){ api('/cards/'+c.id,{method:'DELETE',json:{expectedRevision:c.revision}}).then(render).catch(PLC.handleError); }); }});
+  root.appendChild(el('section',{class:'plc-card-detail__section plc-card-detail__danger'},[
+   el('p',{class:'plc-hint plc-card-detail__empty',text:t('Archiving removes this card from the board.')}),del
+  ]));
+ }
+ host.appendChild(root);
+ /* Contents were just replaced by code (refill) — any prior keystrokes
+    no longer exist, so the dirty-close guard must not ask about them.
+    Typing in the fresh form re-arms the guard via the form listener. */
+ if(api2.markClean) api2.markClean();
+ /* Refill removed the previously focused control (e.g. the Comment
+    button just clicked) — focus drops to <body>, outside the dialog,
+    where the kernel Escape handler cannot hear keys (dead Escape,
+    live-verified). Land back on Close when focus was lost. */
+ var ae=document.activeElement;
+ if(!ae||ae===document.body||!api2.dialog.contains(ae)){ var cb=api2.dialog.querySelector('.plc-dialog__close'); if(cb&&typeof cb.focus==='function') cb.focus(); }
 }
 function searchUsers(q,signal){ return api('/users/search?q='+encodeURIComponent(q),signal?{signal:signal}:{}).then(function(d){ return (d.users||[]).map(function(u){ return {id:u.id,label:u.label||u.id}; }); }); }
 function openCardEdit(c){
@@ -267,7 +373,9 @@ function openCardEdit(c){
   }});
  });
 }
-function bookTime(card){ api('/projects/search?q=').then(function(d){ var projects=d.projects||[]; if(!projects.length){ announce(t('No bookable project linked. Link a project first.')); return; } var holder=document.createElement('div'); var sel=el('select',{'aria-label':t('Project')}); projects.forEach(function(p){ sel.appendChild(el('option',{value:String(p.id),text:p.title})); }); var mins=el('input',{type:'number','aria-label':t('Minutes')}); mins.value='30'; var date=el('input',{type:'date','aria-label':t('Date')}); date.value=new Date().toISOString().slice(0,10); var desc=el('input',{type:'text','aria-label':t('Description')});
+function bookTime(card){ api('/projects/search?q=').then(function(d){ var projects=d.projects||[]; if(!projects.length){ announce(t('No bookable project linked. Link a project first.')); return; } var host=qs('#plc-card-dialog-body'); var slot=host?host.querySelector('.plc-card-detail__booktime-slot'):null; if(!slot) return; slot.innerHTML='';
+ var selId='plc-book-project', minsId='plc-book-minutes', dateId='plc-book-date', descId='plc-book-desc';
+ var sel=el('select',{id:selId,class:'plc-select'}); projects.forEach(function(p){ sel.appendChild(el('option',{value:String(p.id),text:p.title})); }); var mins=el('input',{type:'number',id:minsId,class:'plc-input',min:'1'}); mins.value='30'; var date=el('input',{type:'date',id:dateId,class:'plc-input'}); date.value=new Date().toISOString().slice(0,10); var desc=el('input',{type:'text',id:descId,class:'plc-input'});
  // Idempotency key: one per booking intent. Generated when this form is
  // built and regenerated ONLY when a field changes — a double-click or a
  // retry after a dropped response replays the same key (server dedupes to
@@ -276,8 +384,18 @@ function bookTime(card){ api('/projects/search?q=').then(function(d){ var projec
  // every double-click book twice.
  var idemKey='idem-'+card.id+'-'+Date.now()+'-'+Math.floor(Math.random()*1e9);
  function regenKey(){ idemKey='idem-'+card.id+'-'+Date.now()+'-'+Math.floor(Math.random()*1e9); }
- [sel,mins,date,desc].forEach(function(f){ f.addEventListener('input',regenKey); f.addEventListener('change',regenKey); });
- var btn=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Book'),onclick:function(){ btn.disabled=true; api('/cards/'+card.id+'/book-time',{method:'POST',json:{projectId:parseInt(sel.value,10),durationMinutes:parseInt(mins.value,10),workDate:date.value,description:desc.value,idempotencyKey:idemKey}}).then(function(){ announce(t('Time booked')); render(); }).catch(function(e){ btn.disabled=false; PLC.handleError(e); }); }}); holder.appendChild(sel); holder.appendChild(mins); holder.appendChild(date); holder.appendChild(desc); holder.appendChild(btn); qs('#plc-card-dialog-body').appendChild(holder); }).catch(PLC.handleError); }
+ var btn=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Book'),onclick:function(){ btn.disabled=true; api('/cards/'+card.id+'/book-time',{method:'POST',json:{projectId:parseInt(sel.value,10),durationMinutes:parseInt(mins.value,10),workDate:date.value,description:desc.value,idempotencyKey:idemKey}}).then(function(){ announce(t('Time booked')); refreshCard(card.id); render(); }).catch(function(e){ btn.disabled=false; PLC.handleError(e); }); }});
+ function validateBook(){ btn.disabled=!(parseInt(sel.value,10)>0&&parseInt(mins.value,10)>0&&date.value); }
+ [sel,mins,date,desc].forEach(function(f){ f.addEventListener('input',function(){ regenKey(); validateBook(); }); f.addEventListener('change',function(){ regenKey(); validateBook(); }); });
+ validateBook();
+ function bookField(id,label,control){ return el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':id,text:label}),control]); }
+ slot.appendChild(el('div',{class:'plc-card-detail__booktime-form'},[
+  bookField(selId,t('Project'),sel),
+  bookField(minsId,t('Minutes'),mins),
+  bookField(dateId,t('Date'),date),
+  bookField(descId,t('Description'),desc),
+  el('div',{class:'plc-card-detail__actions-row'},[btn])
+ ])); }).catch(PLC.handleError); }
 function loadActivity(){
  var panel=qs('#plc-activity-panel'); var details=qs('#plc-activity'); var list=qs('#plc-activity-list');
  if(!panel||!list) return;

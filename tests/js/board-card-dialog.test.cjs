@@ -252,10 +252,27 @@ async function main() {
   const editBtn = findByText(cardApi.body, 'Edit card');
   assert(editBtn !== null, 'Edit card button rendered for editor role');
 
+  // --- Card detail layout: label-wrapped checkbox (alignment + a11y
+  // name), checklist progress, honest meta (no bare "0 Minutes").
+  const checkbox0 = (function find() { let hit = null; walkAll(cardApi.body, (n) => { if (!hit && n.tagName === 'INPUT' && n.getAttribute('type') === 'checkbox') hit = n; }); return hit; })();
+  assert(checkbox0 !== null, 'checkitem checkbox rendered');
+  assert(checkbox0.parentNode && checkbox0.parentNode.tagName === 'LABEL', 'checkitem checkbox is wrapped in a <label> (inline alignment + accessible name)');
+  assert(checkbox0.parentNode && checkbox0.parentNode.textContent.indexOf('Do thing') >= 0, 'checkitem label text carries the item title');
+  const progress = findByAttr(cardApi.body, 'role', 'progressbar');
+  assert(progress !== null && progress.getAttribute('aria-valuenow') === '0' && progress.getAttribute('aria-valuemax') === '1', 'checklist progressbar announces 0 of 1');
+  let bareMinutes = false; let bookedLabel = false; let doneCount = false;
+  walkAll(cardApi.body, (n) => {
+    if (n.textContent === '0 Minutes') bareMinutes = true;
+    if (n.textContent === 'Booked') bookedLabel = true;
+    if (n.textContent === '0 of 1 done') doneCount = true;
+  });
+  assert(!bareMinutes, 'no bare "0 Minutes" meta line when nothing is booked');
+  assert(!bookedLabel, 'no Booked meta row at 0 booked minutes');
+  assert(doneCount, 'checklist count "0 of 1 done" rendered');
+
   // --- D-LANE-4: checkitem PATCH carries expectedRevision=3
   const apiBefore = apiCalls.length;
-  const checkbox = (function find() { let hit = null; walkAll(cardApi.body, (n) => { if (!hit && n.tagName === 'INPUT' && n.getAttribute('type') === 'checkbox') hit = n; }); return hit; })();
-  assert(checkbox !== null, 'checkitem checkbox rendered');
+  const checkbox = checkbox0;
   checkbox.checked = true;
   checkbox.fire('change');
   await flush();
@@ -266,9 +283,38 @@ async function main() {
   // --- D-LANE-3: that PATCH triggered a refresh, but no new dialog
   assert(dialogs.length === 1, 'still one dialog after checkitem refresh (no stacking), got ' + dialogs.length);
 
+  // --- Inline checklist add: input + button, no stacked prompt dialog
+  const newItemInput = findByAttr(cardApi.body, 'aria-label', 'Checklist item');
+  assert(newItemInput !== null, 'inline checklist-item input rendered');
+  const addItemBtn = findByText(cardApi.body, 'Add checklist item');
+  assert(addItemBtn !== null && addItemBtn.disabled === true, 'Add checklist item starts disabled');
+  newItemInput.value = 'Second thing';
+  newItemInput.fire('input');
+  assert(addItemBtn.disabled === false, 'Add checklist item enables once text is typed');
+  const addCallsBefore = apiCalls.length;
+  addItemBtn.fire('click');
+  await flush();
+  const addCall = apiCalls.slice(addCallsBefore).filter((c) => c.path === '/cards/42/checkitems' && c.opts && c.opts.method === 'POST')[0];
+  assert(addCall !== undefined && addCall.opts.json.title === 'Second thing', 'inline add POSTs the checkitem title, got ' + JSON.stringify(addCall && addCall.opts.json));
+  assert(dialogs.length === 1, 'inline add opens no extra dialog, got ' + dialogs.length);
+
+  // --- Link button stays disabled until a target ID is typed
+  const linkBtn = findByText(cardApi.body, 'Link');
+  assert(linkBtn !== null && linkBtn.disabled === true, 'Link button starts disabled (no target ID)');
+  const linkIdInput = (function find() { let hit = null; walkAll(cardApi.body, (n) => { if (!hit && n.tagName === 'INPUT' && n.id === 'plc-card-link-id-42') hit = n; }); return hit; })();
+  assert(linkIdInput !== null, 'link target-ID input rendered with visible label');
+  linkIdInput.value = '7';
+  linkIdInput.fire('input');
+  assert(linkBtn.disabled === false, 'Link button enables once a target ID is typed');
+
   // --- D-LANE-3: comment post refreshes in place, no stacking
   const commentBtn = findByText(cardApi.body, 'Comment');
   assert(commentBtn !== null, 'comment button present');
+  assert(commentBtn.disabled === true, 'Comment button starts disabled (empty textarea)');
+  const commentTa = (function find() { let hit = null; walkAll(cardApi.body, (n) => { if (!hit && n.tagName === 'TEXTAREA') hit = n; }); return hit; })();
+  commentTa.value = 'hello there';
+  commentTa.fire('input');
+  assert(commentBtn.disabled === false, 'Comment button enables once text is typed');
   commentBtn.fire('click');
   await flush();
   assert(dialogs.length === 1, 'comment refresh reuses dialog (no stacking), got ' + dialogs.length);
