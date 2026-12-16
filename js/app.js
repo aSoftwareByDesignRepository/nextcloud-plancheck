@@ -253,12 +253,50 @@
 
 	/**
 	 * Accessible searchable picker: input combobox → async result listbox →
-	 * removable chips. cfg = { input, results, chips, search(term, signal),
-	 * onChange(ids), max?, renderItem? }.
+	 * removable chips. cfg = { input, results, chips?, hidden?,
+	 * search(term, signal)? OR items?, selected?, onChange(ids)?, onPick? ,
+	 * single?, minLen?, emptyText?, errorText?, max?, renderItem? }.
+	 *
+	 * single:true = §3.6.7 single-select combobox (client/entity pickers and
+	 * filter fields): the search input itself shows the committed label, the
+	 * committed id lives in cfg.hidden (an input[type=hidden] carrying the
+	 * serialized name), no chips. cfg.items supplies a local roster —
+	 * substring-filtered client-side, no network, minLen 0 so focus/ArrowDown
+	 * opens the full list; cfg.search keeps remote-search semantics
+	 * (minLen 2). Blur commits: empty text → cleared (onPick(null)),
+	 * unmatched text → reverts to the committed label. Escape restores the
+	 * committed label; Enter on the input picks the first listed option.
 	 */
 	function initPicker(cfg) {
 		var state = { items: [], aborter: null, selected: cfg.selected || [] };
 		var input = cfg.input, results = cfg.results;
+		var single = !!cfg.single;
+		var minLen = cfg.minLen != null ? cfg.minLen : (single ? 0 : 2);
+		var search = cfg.items
+			? function (term) {
+				var q = (term || '').toLowerCase();
+				return Promise.resolve(cfg.items.filter(function (x) {
+					return !q || String(x.label).toLowerCase().indexOf(q) !== -1;
+				}));
+			}
+			: cfg.search;
+		var suppressUntil = 0;
+
+		/* Commit/clear the single-select value — the one writer for
+		   hidden + label + callbacks so every path (pick, clear(), blur)
+		   emits the same change. A real 'change' event is dispatched so
+		   bound filter forms (CheckViewComponents.bindListFilter) live-apply
+		   on commit; 'input' is deliberately NOT fired — it would reopen the
+		   listbox through the picker's own input listener. */
+		function commit(item) {
+			state.selected = item ? [item] : [];
+			if (cfg.hidden) cfg.hidden.value = item ? String(item.id) : '';
+			input.value = item ? item.label : '';
+			renderChips(); emit();
+			if (cfg.onPick) cfg.onPick(item || null);
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+			suppressUntil = Date.now() + 400;
+		}
 
 		function renderChips() {
 			if (!cfg.chips) return;
@@ -305,8 +343,29 @@
 		   When the space below is too small the list flips above the input
 		   instead of overflowing the viewport bottom. */
 		var anchored = false;
+		var dlgEl = null;
 		function inDialog() {
 			return !!(input.closest && input.closest('dialog'));
+		}
+		/* Esc while the listbox is open inside a dialog also fires the
+		   dialog's native 'cancel' — a UA-level close that keydown
+		   stopPropagation cannot block (cancel doesn't bubble). Veto it
+		   while the list is open so the first Escape only dismisses the
+		   dropdown; a second Escape closes the dialog as usual. The
+		   ancestor is resolved lazily like inDialog(): pickers are routinely
+		   built before their host joins a <dialog>. */
+		function armCancelVeto() {
+			var dlg = input.closest && input.closest('dialog');
+			if (!dlg || dlgEl === dlg) return;
+			if (dlgEl) dlgEl.removeEventListener('cancel', onDlgCancel);
+			dlgEl = dlg;
+			dlgEl.addEventListener('cancel', onDlgCancel);
+		}
+		function onDlgCancel(ev) {
+			if (results.hidden) return;
+			ev.preventDefault();
+			hideResults();
+			if (single) { var s = state.selected[0]; input.value = s ? s.label : ''; }
 		}
 		function anchorResults() {
 			if (!inDialog() || !results.parentElement) return;
@@ -343,10 +402,17 @@
 		function showResults() {
 			results.hidden = false;
 			input.setAttribute('aria-expanded', 'true');
+			armCancelVeto();
 			anchorResults();
 		}
 
 		function choose(item) {
+			if (single) {
+				commit(item); // commit sets suppressUntil → refocus won't reopen
+				hideResults();
+				input.focus();
+				return;
+			}
 			if (!state.selected.some(function (x) { return x.id === item.id; })) {
 				state.selected.push(item);
 				renderChips(); emit();
@@ -357,18 +423,21 @@
 		}
 
 		var doSearch = debounce(function () {
+			if (single && Date.now() < suppressUntil) return;
 			var term = input.value.trim();
-			if (term.length < 2) { hideResults(); return; }
+			if (term.length < minLen) { hideResults(); return; }
 			if (state.aborter) state.aborter.abort();
 			state.aborter = new AbortController();
-			cfg.search(term, state.aborter.signal).then(function (items) {
+			search(term, state.aborter.signal).then(function (items) {
 				state.items = items;
 				results.innerHTML = '';
+				var pickedId = single && state.selected[0] ? String(state.selected[0].id) : null;
 				items.slice(0, 8).forEach(function (item, i) {
 					var li = el('li', {
 						class: 'plc-picker__result', role: 'option',
 						id: input.id + '-opt-' + i,
-						'aria-selected': 'false', tabindex: '-1',
+						'aria-selected': (pickedId !== null && String(item.id) === pickedId) ? 'true' : 'false',
+						tabindex: '-1',
 						'data-id': String(item.id), text: item.label
 					});
 					li.addEventListener('mousedown', function (ev) {
@@ -385,6 +454,12 @@
 						'aria-disabled': 'true', tabindex: '-1',
 						text: (typeof cfg.emptyText === 'function' ? cfg.emptyText() : cfg.emptyText) || t('No matches')
 					}));
+				} else if (items.length > 8) {
+					results.appendChild(el('li', {
+						class: 'plc-picker__empty', role: 'option',
+						'aria-disabled': 'true', tabindex: '-1',
+						text: t('More matches — keep typing.')
+					}));
 				}
 				showResults();
 			}).catch(function (e) {
@@ -400,13 +475,57 @@
 		}, 250);
 
 		input.addEventListener('input', doSearch);
+		if (single) {
+			input.addEventListener('focus', function () {
+				if (Date.now() < suppressUntil) return;
+				doSearch();
+			});
+			/* External resets (form reset / filter-chip removal) clear the
+			   hidden carrier — keep the picker's committed state in step. */
+			input.addEventListener('plc-combo-clear', function () { commit(null); });
+			if (input.form) {
+				input.form.addEventListener('reset', function () {
+					setTimeout(function () { commit(null); }, 0);
+				});
+			}
+			/* Leaving the field commits whatever the text means: empty →
+			   cleared filter/no client; unmatched partial text → revert to
+			   the committed label (never a half-typed ghost value). Focus
+			   moving INTO the listbox (arrows) is not leaving the picker. */
+			input.addEventListener('blur', function () {
+				setTimeout(function () {
+					if (results.contains(document.activeElement)) return;
+					hideResults();
+					var sel = state.selected[0] || null;
+					if (!input.value.trim()) { if (sel) commit(null); return; }
+					input.value = sel ? sel.label : '';
+				}, 120);
+			});
+		}
 		input.addEventListener('keydown', function (ev) {
 			if (ev.key === 'ArrowDown' && results.children.length) {
 				ev.preventDefault();
 				results.children[0].focus();
+			} else if (single && ev.key === 'ArrowDown') {
+				ev.preventDefault();
+				doSearch(); // closed list → open on ArrowDown (WAI-ARIA combobox)
 			} else if (ev.key === 'Escape') {
+				if (single) { var s = state.selected[0]; input.value = s ? s.label : ''; }
+				/* Escape dismisses the listbox FIRST — inside a dialog it must
+				   neither bubble to the dialog's own keydown-close handler nor
+				   trigger the native 'cancel' default action (preventDefault on
+				   the keydown suppresses cancel in Chromium; onDlgCancel covers
+				   engines that still fire it). */
+				if (!results.hidden) { ev.preventDefault(); ev.stopPropagation(); }
 				hideResults();
-			} else if (ev.key === 'Backspace' && input.value === '' && state.selected.length) {
+			} else if (single && ev.key === 'Enter') {
+				var first = results.querySelector('[data-id]');
+				if (first) {
+					ev.preventDefault();
+					var hit = state.items.filter(function (x) { return String(x.id) === first.getAttribute('data-id'); })[0];
+					if (hit) choose(hit);
+				}
+			} else if (!single && ev.key === 'Backspace' && input.value === '' && state.selected.length) {
 				state.selected.pop();
 				renderChips(); emit();
 			}
@@ -422,16 +541,23 @@
 				var id = cur.getAttribute('data-id');
 				var hit = state.items.filter(function (x) { return String(x.id) === id; })[0];
 				if (hit) choose(hit);
-			} else if (ev.key === 'Escape') { hideResults(); input.focus(); }
+			} else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); hideResults(); input.focus(); }
 		});
 		document.addEventListener('click', function (ev) {
 			if (ev.target !== input && !results.contains(ev.target)) hideResults();
 		});
 		renderChips();
+		if (single && state.selected[0]) input.value = state.selected[0].label;
 		return {
 			getSelected: function () { return state.selected.slice(); },
-			setSelected: function (items) { state.selected = items || []; renderChips(); emit(); },
-			clear: function () { state.selected = []; renderChips(); emit(); }
+			setSelected: function (items) {
+				if (single) { commit(items && items[0] ? items[0] : null); return; }
+				state.selected = items || []; renderChips(); emit();
+			},
+			clear: function () {
+				if (single) { commit(null); return; }
+				state.selected = []; renderChips(); emit();
+			}
 		};
 	}
 
@@ -770,6 +896,12 @@
 			if (c && c.tagName === 'SELECT') {
 				var opt = c.querySelector('option[value="' + CSS.escape(value) + '"]');
 				if (opt) value = opt.textContent.trim();
+			} else if (c && c.type === 'hidden') {
+				/* Combobox-backed filter field (initPicker single): the named
+				   control is the hidden id carrier — the human label is what
+				   the sibling search input displays. */
+				var combo = group && group.querySelector('input[role="combobox"]');
+				if (combo && combo.value) value = combo.value;
 			}
 			return label + ': ' + value;
 		}
@@ -794,6 +926,11 @@
 				chip.addEventListener('click', function () {
 					var c = form.elements.namedItem(kv[0]);
 					if (c && 'value' in c) c.value = '';
+					// combo-backed field: clear the visible label input too
+					// and tell the picker its committed value is gone.
+					var g = c && c.closest('.' + 'plc' + '-filter-field');
+					var combo = g && g.querySelector('input[role="combobox"]');
+					if (combo) { combo.value = ''; combo.dispatchEvent(new Event('plc-combo-clear')); }
 					apply();
 				});
 				summary.appendChild(chip);
@@ -852,6 +989,95 @@
 		return { apply: apply, reset: reset, params: readParams };
 	}
 
+	/* ---------- sortable table headers (DS §3.20) ----------
+	 * initTableSort({
+	 *   table,               // <table> with a thead row
+	 *   columns: {1:'client'},       // td index → sort key (only sortable cols)
+	 *   types:   {received:'date'},  // 'text' (default) | 'num' | 'date'
+	 *   mode: 'client',            // 'client' reorders rows in place;
+	 *                              // 'remote' only reports — the host refetches
+	 *                              // and re-renders with the new order
+	 *   initial: {key:'received', dir:'desc'},
+	 *   onSort(key, dir)           // remote: host refires the fetch;
+	 *                              // client: optional notify
+	 * })
+	 * Chrome: <button> inside <th>, aria-sort on the th (the announced state),
+	 * a redundant ↑/↓/↕ glyph — never colour alone. Click on the active column
+	 * flips direction; click on a new column starts ascending. Rows sort inside
+	 * their own tbody; tr carrying a [colspan] cell (group bands, empty states)
+	 * never moves. Cell value = td[data-sort-value] | td text. */
+	function initTableSort(cfg) {
+		var table = cfg && cfg.table;
+		if (!table || !table.tHead) return { sort: null, dir: 'asc' };
+		var cols = cfg.columns || {};
+		var types = cfg.types || {};
+		var mode = cfg.mode || 'client';
+		var cur = { key: cfg.initial && cfg.initial.key || null,
+			dir: (cfg.initial && cfg.initial.dir) === 'desc' ? 'desc' : 'asc' };
+		var thByKey = {};
+		Array.prototype.forEach.call(table.tHead.rows[0].cells, function (th, i) {
+			var key = cols[i];
+			if (!key) return;
+			thByKey[key] = th;
+			var label = th.textContent.trim();
+			var btn = el('button', { type: 'button', class: 'plc-sort' });
+			while (th.firstChild) btn.appendChild(th.firstChild); // keep sr-only spans
+			var arrow = el('span', { class: 'plc-sort__dir', 'aria-hidden': 'true' });
+			btn.appendChild(arrow);
+			th.appendChild(btn);
+			th.__sortKey = key;
+			th.__sortBtn = btn;
+			th.__sortArrow = arrow;
+			th.__sortLabel = label;
+			btn.addEventListener('click', function () { activate(key); });
+		});
+		function cellVal(tr, key) {
+			var idx = -1;
+			Object.keys(cols).forEach(function (i) { if (cols[i] === key) idx = +i; });
+			var tds = tr.querySelectorAll('td');
+			var td = tds[idx];
+			if (!td) return '';
+			var raw = td.getAttribute('data-sort-value') || td.textContent.trim();
+			if (types[key] === 'num') return parseFloat(raw.replace(/[^0-9.\-]/g, '')) || 0;
+			if (types[key] === 'date') { var ms = Date.parse(raw); return isNaN(ms) ? 0 : ms; }
+			return raw;
+		}
+		function paint() {
+			Object.keys(thByKey).forEach(function (key) {
+				var th = thByKey[key], active = cur.key === key;
+				th.setAttribute('aria-sort', active ? (cur.dir === 'desc' ? 'descending' : 'ascending') : 'none');
+				th.__sortArrow.textContent = !active ? '↕' : (cur.dir === 'desc' ? '↓' : '↑');
+				th.__sortBtn.setAttribute('aria-label', th.__sortLabel + ' — ' + (!active
+					? t('Not sorted — activate to sort')
+					: (cur.dir === 'desc' ? t('Sorted descending — activate to reverse') : t('Sorted ascending — activate to reverse'))));
+			});
+		}
+		function reorder() {
+			Array.prototype.forEach.call(table.tBodies, function (tb) {
+				var rows = Array.prototype.slice.call(tb.children).filter(function (tr) {
+					return tr.tagName === 'TR' && !tr.querySelector('[colspan]');
+				});
+				rows.sort(function (a, b) {
+					var va = cellVal(a, cur.key), vb = cellVal(b, cur.key);
+					var c = (typeof va === 'number' && typeof vb === 'number')
+						? va - vb : String(va).localeCompare(String(vb), undefined, { numeric: true });
+					return cur.dir === 'desc' ? -c : c;
+				});
+				rows.forEach(function (tr) { tb.appendChild(tr); });
+			});
+		}
+		function activate(key) {
+			cur = { key: key, dir: (cur.key === key && cur.dir === 'asc') ? 'desc' : 'asc' };
+			paint();
+			if (mode === 'client') reorder();
+			if (cfg.onSort) cfg.onSort(cur.key, cur.dir);
+		}
+		paint();
+		if (mode === 'client' && cur.key) reorder();
+		return { get sort() { return cur.key; }, get dir() { return cur.dir; },
+			setSort: function (key, dir) { if (thByKey[key]) { cur = { key: key, dir: dir === 'desc' ? 'desc' : 'asc' }; paint(); if (mode === 'client') reorder(); } } };
+	}
+
 
 	function applyAccessibilityPreferences() {
 		var prefs = (boot && boot.preferences) || {};
@@ -898,6 +1124,7 @@
 		inputDialog: inputDialog,
 		pageActions: pageActions,
 		initFilterPanel: initFilterPanel,
+		initTableSort: initTableSort,
 		applyAccessibilityPreferences: applyAccessibilityPreferences,
 		markFieldError: markFieldError,
 		clearFieldError: clearFieldError

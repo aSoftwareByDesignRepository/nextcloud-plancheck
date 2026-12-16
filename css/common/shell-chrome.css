@@ -488,17 +488,22 @@
 	grid-column: 1 / -1;
 	justify-content: flex-start;
 }
-/* ≥768px tablet+: icon | title | actions on one row (NC tablet / desktop) */
+/* ≥768px tablet+: icon | title | actions on one row (NC tablet / desktop).
+   Flex (not the 3-col grid) so a wide actions group wraps to its own row
+   below the title instead of squeezing the title column to zero — grid
+   `auto` always claims the actions' max-content first. */
 @media (min-width: 769px) {
 	.plc-page-header__main {
-		/* minmax(0,…) — the title column must be able to shrink below its
-		   min-content (long compounds, inline chips), else it shoves the
-		   actions column off the card. Same rule as the mobile track. */
-		grid-template-columns: 56px minmax(0, 1fr) auto;
-		gap: var(--plc-space-4);
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--plc-space-3) var(--plc-space-4);
+	}
+	.plc-page-header__text {
+		flex: 1 1 14rem;
+		min-width: 0; /* break-word on the h1 needs a shrinkable track */
 	}
 	.plc-page-header__actions {
-		grid-column: auto;
+		flex: 0 1 auto;
 		justify-content: flex-end;
 	}
 }
@@ -673,6 +678,18 @@
 	   flex `gap` row that inflates the line box and stretches margin-less
 	   <a.plc-btn> siblings taller (anchor buttons render 6px oversize). */
 	margin: 0 !important;
+	/* Same core rule also repaints min-height (--default-clickable-area →
+	   34px), padding (7px 14px / calc) and font-weight (bold) — all beat the
+	   single-class base (0-1-0), so every <button> rendered 36px tall while
+	   <a> siblings kept the 44px token floor (dialog_button_height_repaint).
+	   This ID/dialog-scoped block outranks core on specificity alone, so no
+	   !important here: app variants (.plc-btn--large) stay overridable. */
+	min-height: var(--plc-touch, 44px);
+	min-width: var(--plc-touch, 44px);
+	padding: var(--plc-space-2) var(--plc-space-4);
+	font-weight: 600;
+	border-radius: var(--plc-radius-sm);
+	box-sizing: border-box;
 }
 #app-content.plc-app .plc-btn--primary,
 #app-content-wrapper .plc-btn--primary,

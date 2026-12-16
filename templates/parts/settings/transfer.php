@@ -13,6 +13,7 @@
 $isSystemAdmin = !empty($_['isSystemAdmin']);
 $lastReceipt = is_array($_['transferLastReceipt'] ?? null) ? $_['transferLastReceipt'] : null;
 ?>
+<div class="plc-page-stack">
 <section class="plc-card plc-section" aria-labelledby="plc-xfer-export-h" id="plc-transfer-export-card">
 	<header class="plc-section__header">
 		<div>
@@ -120,6 +121,7 @@ $lastReceipt = is_array($_['transferLastReceipt'] ?? null) ? $_['transferLastRec
 		<div id="plc-transfer-import-status" class="plc-form-row__hint" role="status" aria-live="polite"></div>
 	</form>
 </section>
+</div>
 
 <dialog id="plc-transfer-report" class="plc-dialog plc-transfer-report" aria-labelledby="plc-transfer-report-h">
 	<div class="plc-dialog__body">
