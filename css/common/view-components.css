@@ -308,3 +308,45 @@ button.plc-stat-tile:hover, button.plc-stat-tile:focus-visible {
 	.plc-table--cards td[colspan] { display: block; text-align: center; }
 	.plc-table--cards td[colspan]::before { content: none; }
 }
+
+/* ── UX-02 row-action kebab (sync: app prefixes plc = kzc …) ── */
+/* Discovery without permanent chrome: hidden on pointer:fine until the
+   row is hovered or focused-within; always visible on touch (hover:none)
+   and forced-colors. Esc/click-outside handled by CheckViewComponents.kebabMenu. */
+.plc-kebab__host { position: relative; display: inline-flex; }
+.plc-kebab {
+	width: 44px; height: 44px; min-width: 44px;
+	display: inline-flex; align-items: center; justify-content: center;
+	font-size: var(--plc-fs-lg, 1.125rem); line-height: 1;
+	color: var(--plc-muted, var(--color-text-maxcontrast));
+	background: transparent; border: 0; border-radius: var(--plc-radius-md, 8px);
+	cursor: pointer; padding: 0;
+	opacity: 0;
+	transition: opacity .12s ease;
+}
+.plc-kebab:focus-visible { opacity: 1; outline: 2px solid var(--plc-primary, var(--color-primary-element)); outline-offset: -2px; }
+.plc-kebab[aria-expanded="true"] { opacity: 1; background: var(--color-background-hover); }
+@media (hover: none) { .plc-kebab { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .plc-kebab { transition: none; } }
+.plc-kebab-menu {
+	position: absolute; inset-inline-end: 0; top: 100%; z-index: 30;
+	min-width: 160px;
+	display: flex; flex-direction: column; gap: 2px;
+	padding: var(--plc-space-1, 4px);
+	background: var(--plc-card, var(--color-main-background));
+	border: 1px solid var(--plc-border, var(--color-border));
+	border-radius: var(--plc-radius-md, 8px);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+}
+.plc-kebab-menu__item {
+	display: block; width: 100%; min-height: 40px; text-align: start;
+	padding: var(--plc-space-2, 8px) var(--plc-space-3, 12px);
+	font: inherit; color: inherit; background: transparent; border: 0;
+	border-radius: var(--plc-radius-sm, 6px); cursor: pointer;
+}
+.plc-kebab-menu__item:hover, .plc-kebab-menu__item:focus-visible { background: var(--color-background-hover); outline: none; }
+.plc-kebab-menu__item--danger { color: var(--plc-danger, var(--color-error)); }
+@media (forced-colors: active) {
+	.plc-kebab { opacity: 1; }
+	.plc-kebab-menu { border: 1px solid ButtonText; box-shadow: none; }
+}
