@@ -14,10 +14,10 @@ use OCP\IL10N;
  * all artifacts together so a drifting copy fails the build.
  */
 final class SettingsSectionCatalog {
-	public const SECTIONS = ['access','boards','license','import','administration','personal','support'];
+	public const SECTIONS = ['access','boards','license','agent','import','administration','personal','support'];
 	public const HIDDEN_SECTIONS = [];
 	/** Admin-only sections; personal+support are for any logged-in user. */
-	public const ADMIN_SECTIONS = ['access','boards','license','import','administration'];
+	public const ADMIN_SECTIONS = ['access','boards','license','agent','import','administration'];
 	public const LEGACY_ANCHORS = [
 		'plc-access-form' => 'access',
 		'plc-import-form' => 'import',
@@ -42,6 +42,7 @@ final class SettingsSectionCatalog {
 			'access' => $l->t('Access control'),
 			'boards' => $l->t('Board defaults'),
 			'license' => $l->t('License'),
+			'agent' => $l->t('AI access (MCP)'),
 			'import' => $l->t('Import a Deck board'),
 			'administration' => $l->t('Housekeeping & transfer'),
 			'personal' => $l->t('Personal settings'),
@@ -55,6 +56,7 @@ final class SettingsSectionCatalog {
 			'access' => $l->t('Access'),
 			'boards' => $l->t('Boards'),
 			'license' => $l->t('License'),
+			'agent' => $l->t('AI access'),
 			'import' => $l->t('Import'),
 			'administration' => $l->t('Administration'),
 			'personal' => $l->t('Personal'),
@@ -68,6 +70,7 @@ final class SettingsSectionCatalog {
 			'access' => $l->t('Who can open PlanCheck, who administers it, and whether guests may use the portal.'),
 			'boards' => $l->t('Defaults applied to new boards and uploads.'),
 			'license' => $l->t('Your PLC2 license key for guest portal, evidence chain and companion features.'),
+			'agent' => $l->t('Connect an AI assistant with a scoped token (rides your PLC2 seat).'),
 			'import' => $l->t('Bring a Nextcloud Deck board into PlanCheck.'),
 			'administration' => $l->t('Housekeeping: orphaned boards and configuration transfer.'),
 			'personal' => $l->t('Your own PlanCheck preferences.'),

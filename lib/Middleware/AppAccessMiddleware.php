@@ -14,6 +14,10 @@ class AppAccessMiddleware extends Middleware {
    if(!str_starts_with($class,'OCA\\PlanCheck\\Controller\\')) return;
    if(str_contains($class,'GuestController')) return;
    if(str_contains($class,'CompanionController') && $methodName==='health') return;
+   // Agent-credential requests are door-gated by AgentAuthMiddleware's
+   // AgentAccessGate against the token owner — a foreign session cookie
+   // must never veto an armed agent principal (FM-OV-10).
+   if(trim((string)$this->request->getHeader('X-PlanCheck-Agent'))!=='') return;
    $user=$this->userSession->getUser(); if($user===null) return;
    if($this->perms->canAccessApp($user->getUID())) return;
    throw new AppAccessDeniedException();

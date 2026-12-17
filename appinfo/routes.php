@@ -12,7 +12,7 @@ return ['routes'=>[
  ['name'=>'page#board','url'=>'/boards/{boardId}','verb'=>'GET','requirements'=>['boardId'=>'\d+']],
  ['name'=>'page#timeline','url'=>'/boards/{boardId}/timeline','verb'=>'GET','requirements'=>['boardId'=>'\d+']],
  ['name'=>'page#settings','url'=>'/settings','verb'=>'GET'],
- ['name'=>'page#settingsSection','url'=>'/settings/{section}','verb'=>'GET','requirements'=>['section'=>'access|boards|license|import|administration|personal|support']],
+ ['name'=>'page#settingsSection','url'=>'/settings/{section}','verb'=>'GET','requirements'=>['section'=>'access|boards|license|agent|import|administration|personal|support']],
  ['name'=>'page#accessDenied','url'=>'/access-denied','verb'=>'GET'],
  // Boards API
  ['name'=>'board#index','url'=>'/api/boards','verb'=>'GET'],
@@ -91,4 +91,19 @@ return ['routes'=>[
  ['name'=>'companion#myCards','url'=>'/api/companion/mycards','verb'=>'GET'],
  ['name'=>'companion#overview','url'=>'/api/companion/overview','verb'=>'GET'],
  ['name'=>'companion#quickAdd','url'=>'/api/companion/quick-add','verb'=>'POST'],
+ // FM-OV-10 agent surface — the _shared/agent-auth pack owns the manifest,
+ // token admin and webhook routes; agent_tools carries the R0 read tools.
+ ['name'=>'agent_manifest#show','url'=>'/agent/v1/manifest','verb'=>'GET'],
+ ['name'=>'agent_token#index','url'=>'/agent/v1/tokens','verb'=>'GET'],
+ ['name'=>'agent_token#mint','url'=>'/agent/v1/tokens','verb'=>'POST'],
+ ['name'=>'agent_token#audit','url'=>'/agent/v1/audit','verb'=>'GET'],
+ ['name'=>'agent_token#updatePolicy','url'=>'/agent/v1/policy','verb'=>'POST'],
+ ['name'=>'agent_token#revoke','url'=>'/agent/v1/tokens/{id}/revoke','verb'=>'POST','requirements'=>['id'=>'\d+']],
+ ['name'=>'agent_token#rotate','url'=>'/agent/v1/tokens/{id}/rotate','verb'=>'POST','requirements'=>['id'=>'\d+']],
+ ['name'=>'agent_webhook#index','url'=>'/agent/v1/webhooks','verb'=>'GET'],
+ ['name'=>'agent_webhook#create','url'=>'/agent/v1/webhooks','verb'=>'POST'],
+ ['name'=>'agent_webhook#delete','url'=>'/agent/v1/webhooks/{id}','verb'=>'DELETE','requirements'=>['id'=>'\d+']],
+ ['name'=>'agent_webhook#test','url'=>'/agent/v1/webhooks/{id}/test','verb'=>'POST','requirements'=>['id'=>'\d+']],
+ ['name'=>'agent_tools#myOverview','url'=>'/agent/v1/tools/my-overview','verb'=>'GET'],
+ ['name'=>'agent_tools#boardRollup','url'=>'/agent/v1/tools/board-rollup','verb'=>'GET'],
 ]];

@@ -17,6 +17,11 @@ class SessionCsrfMiddleware extends Middleware {
    if(!in_array($this->request->getMethod(),self::MUT,true)) return;
    $auth=strtolower((string)$this->request->getHeader('Authorization'));
    if(str_starts_with($auth,'basic ')) return;
+   // Scoped agent tokens (X-PlanCheck-Agent) are verified and gated by
+   // AgentAuthMiddleware later in the chain — a scoped custom-header
+   // credential is CSRF-immune by construction, and the armed context
+   // beats an ambient session cookie (FM-OV-10 cookie-shadows leg).
+   if(trim((string)$this->request->getHeader('X-PlanCheck-Agent'))!=='') return;
    // Anonymous NC sessions are exempt above (guest portal carries its own
    // plc_guest session + token-hash check in the controller). A LOGGED-IN
    // user's session cookie must never ride a /guest/ path without a

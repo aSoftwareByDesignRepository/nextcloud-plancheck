@@ -129,10 +129,10 @@ Temel pano AGPL kapsamında ücretsizdir. Lisanslı yüzeyler konuk portalı, ka
  <namespace>PlanCheck</namespace><category>organization</category>
  <dependencies><nextcloud min-version="30" max-version="35"/></dependencies>
  <repair-steps>
-  <install><step>OCA\PlanCheck\Repair\EnsureSchema</step></install>
-  <post-migration><step>OCA\PlanCheck\Repair\EnsureSchema</step></post-migration>
+  <install><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></install>
+  <post-migration><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></post-migration>
   <pre-migration><step>OCA\PlanCheck\Repair\BackupBeforeUpdate</step></pre-migration>
-  <uninstall><step>OCA\PlanCheck\Repair\UninstallDropTables</step></uninstall>
+  <uninstall><step>OCA\PlanCheck\Repair\UninstallDropTables</step><step>OCA\PlanCheck\Repair\UninstallAgentTables</step></uninstall>
  </repair-steps>
  <settings><admin>OCA\PlanCheck\Settings\AdminSettings</admin><personal>OCA\PlanCheck\Settings\PersonalSettings</personal></settings>
  <activity><providers><provider>OCA\PlanCheck\Activity\Provider</provider></providers></activity>

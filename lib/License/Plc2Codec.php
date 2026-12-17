@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OCA\PlanCheck\License;
 
+use OCA\PlanCheck\Config\VendorPublicKey;
+
 /**
  * PLC2 wire format (learncheck LRC2 shape, plancheck product):
  * `PLC2.<payload_b64url>.<signature_b64url>`, Ed25519 detached signature
@@ -12,12 +14,10 @@ namespace OCA\PlanCheck\License;
  * Canonical payload key order: v, product, customerId, issuedAt,
  * validUntil, mobileSeats, tier — JSON_UNESCAPED_UNICODE|UNESCAPED_SLASHES.
  *
- * PLC2 is RESERVED in sbdlicenseops (PBQ-2): minting stays blocked there
- * until ACTIVE registration. App-side verification therefore resolves the
- * vendor public key from app config at provision time and FAILS CLOSED
- * while no key is provisioned — an unprovisioned install is simply
- * unlicensed (locked guest/chain/companion surfaces, core board free).
- * Production key provisioning is owed at ACTIVE registration (env_gap).
+ * PLC2 is ACTIVE in sbdlicenseops (OW-06): the vendor public key is the
+ * embedded `VendorPublicKey` production key (env override only under
+ * PHPUnit / PLC_ALLOW_VENDOR_KEY_OVERRIDE=1). A broken key configuration
+ * still fails closed (no_key_provisioned).
  */
 final class Plc2Codec
 {
@@ -33,8 +33,10 @@ final class Plc2Codec
 	public const ERROR_INVALID_PAYLOAD = 'invalid_payload';
 	public const ERROR_NO_KEY = 'no_key_provisioned';
 
-	public function __construct(private readonly string $publicKeyBytes)
+	/** @return array{payload: array<string,mixed>, payloadB64: string, signatureB64: string}|null */
+	public static function parseAndVerify(string $wireKey): ?array
 	{
+		return self::classifyError($wireKey) === '' ? self::decodeUnchecked(self::normalizeWireKey($wireKey)) : null;
 	}
 
 	public static function normalizeWireKey(string $wireKey): string
@@ -42,15 +44,11 @@ final class Plc2Codec
 		return preg_replace('/\s+/u', '', $wireKey) ?? trim($wireKey);
 	}
 
-	/** @return array{payload: array<string,mixed>, payloadB64: string, signatureB64: string}|null */
-	public function parseAndVerify(string $wireKey): ?array
+	public static function classifyError(string $wireKey): string
 	{
-		return $this->classifyError($wireKey) === '' ? $this->decodeUnchecked(self::normalizeWireKey($wireKey)) : null;
-	}
-
-	public function classifyError(string $wireKey): string
-	{
-		if ($this->publicKeyBytes === '' || strlen($this->publicKeyBytes) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+		try {
+			$publicKeyBytes = VendorPublicKey::bytes();
+		} catch (\RuntimeException) {
 			return self::ERROR_NO_KEY;
 		}
 		$wireKey = self::normalizeWireKey($wireKey);
@@ -63,7 +61,7 @@ final class Plc2Codec
 		if ($payloadBytes === false || $signature === false || strlen($signature) !== SODIUM_CRYPTO_SIGN_BYTES) {
 			return self::ERROR_INVALID_FORMAT;
 		}
-		if (!sodium_crypto_sign_verify_detached($signature, $payloadBytes, $this->publicKeyBytes)) {
+		if (!sodium_crypto_sign_verify_detached($signature, $payloadBytes, $publicKeyBytes)) {
 			return self::ERROR_INVALID_SIGNATURE;
 		}
 		try {
@@ -140,7 +138,7 @@ final class Plc2Codec
 	}
 
 	/** @return array{payload: array<string,mixed>, payloadB64: string, signatureB64: string}|null */
-	private function decodeUnchecked(string $wireKey): ?array
+	private static function decodeUnchecked(string $wireKey): ?array
 	{
 		$parts = explode('.', $wireKey);
 		if (count($parts) !== 3) {

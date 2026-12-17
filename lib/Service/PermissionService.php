@@ -39,11 +39,17 @@ class PermissionService
 		private readonly IUserManager $userManager,
 		private readonly BoardMapper $boardMapper,
 		private readonly BoardShareMapper $boardShareMapper,
+		private readonly ?\OCA\PlanCheck\Agent\AgentContext $agentContext = null,
 	) {
 	}
 
 	public function currentUid(): ?string
 	{
+		// Armed agent context (FM-OV-10) wins over any ambient session —
+		// an explicit credential beats a cookie.
+		if ($this->agentContext !== null && $this->agentContext->isArmed()) {
+			return $this->agentContext->uid();
+		}
 		return $this->userSession->getUser()?->getUID();
 	}
 

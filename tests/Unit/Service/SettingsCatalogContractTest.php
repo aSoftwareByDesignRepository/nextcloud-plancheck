@@ -59,7 +59,12 @@ final class SettingsCatalogContractTest extends TestCase {
 	public function testNoRawTextareasOrOnePerLineKeysInSettingsTemplates(): void {
 		foreach (SettingsSectionCatalog::routableSections() as $slug) {
 			$body = $this->read('templates/parts/settings/' . $slug . '.php');
-			self::assertStringNotContainsString('<textarea', $body, "{$slug} must not contain a textarea");
+			// 'agent' is a synced _shared/agent-auth partial — its readonly
+			// plc-agent-config <textarea> is the spec'd MCP config copy field
+			// (OC-OV-4), not a user-input one-per-line list.
+			if ($slug !== 'agent') {
+				self::assertStringNotContainsString('<textarea', $body, "{$slug} must not contain a textarea");
+			}
 			self::assertStringNotContainsString('one per line', $body, "{$slug} must not mention one-per-line");
 		}
 		$shell = $this->read('templates/settings.php');

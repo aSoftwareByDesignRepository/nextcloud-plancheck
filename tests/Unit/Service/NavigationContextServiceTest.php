@@ -115,7 +115,7 @@ final class NavigationContextServiceTest extends TestCase {
 		self::assertSame(['Personal'], array_column(array_filter($member['settingsNav'], static fn ($i) => $i['label'] === 'Personal'), 'label'));
 		self::assertCount(2, $member['settingsNav']); // Personal + Support
 		$admin = $svc->build('settings', null, 'root', true, 'license');
-		self::assertCount(7, $admin['settingsNav']);
+		self::assertCount(8, $admin['settingsNav']);
 		$active = array_values(array_filter($admin['settingsNav'], static fn ($i) => !empty($i['active'])));
 		self::assertCount(1, $active);
 		self::assertStringEndsWith('/settings/license', $active[0]['href']);

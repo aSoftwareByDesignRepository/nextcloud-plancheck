@@ -19,7 +19,7 @@ use OCP\IInitialStateService;
 use OCA\PlanCheck\ConfigTransfer\TransferReceiptStore;
 
 class PageController extends Controller {
- public function __construct(IRequest $r, private readonly IURLGenerator $url, private readonly IL10N $l, private readonly PermissionService $perms, private readonly IConfig $config, private readonly IInitialStateService $initialState, private readonly TransferReceiptStore $transferReceipts, private readonly NavigationContextService $nav, private readonly SettingsSectionCatalog $catalog) { parent::__construct(Application::APP_ID,$r); }
+ public function __construct(IRequest $r, private readonly IURLGenerator $url, private readonly IL10N $l, private readonly PermissionService $perms, private readonly IConfig $config, private readonly IInitialStateService $initialState, private readonly TransferReceiptStore $transferReceipts, private readonly NavigationContextService $nav, private readonly SettingsSectionCatalog $catalog, private readonly \OCA\PlanCheck\Agent\AgentSettingsPayload $agentSettings) { parent::__construct(Application::APP_ID,$r); }
  #[NoAdminRequired] #[NoCSRFRequired] public function index(): RedirectResponse { return new RedirectResponse($this->url->linkToRoute('plancheck.page.dashboard')); }
  #[NoAdminRequired] #[NoCSRFRequired] public function dashboard(): TemplateResponse { return $this->page('dashboard',$this->l->t('Dashboard'),'dashboard','home','',null,null,$this->l->t('Your boards, and the cards assigned to you.')); }
  #[NoAdminRequired] #[NoCSRFRequired] public function overview(): TemplateResponse { return $this->page('overview',$this->l->t('My tasks'),'overview','inbox','',null,null,$this->l->t('Everything assigned to you, across all your boards.')); }
@@ -37,13 +37,18 @@ class PageController extends Controller {
    $uid=$this->perms->currentUid(); $isAdmin=$uid!==null&&$this->perms->canManageSettings($uid);
    $denied=$this->catalog->isAdminSection($section)&&!$isAdmin;
    // Literal slug→partial allowlist map (request input never concatenated into a path).
-   $partialMap=['access'=>'access','boards'=>'boards','license'=>'license','import'=>'import','administration'=>'administration','personal'=>'personal','support'=>'support'];
+   $partialMap=['access'=>'access','boards'=>'boards','license'=>'license','agent'=>'agent','import'=>'import','administration'=>'administration','personal'=>'personal','support'=>'support'];
+   if($section==='agent'&&!$denied){
+     \OCP\Util::addScript('plancheck','agent-access');
+     \OCP\Util::addStyle('plancheck','agent-access');
+   }
    $extra=[
      'settingsSection'=>$section,
      'settingsDenied'=>$denied,
      'settingsPartial'=>$denied?null:($partialMap[$section]??null),
      'settingsSections'=>SettingsSectionCatalog::visibleSections($isAdmin),
      'supportUsLinks'=>$section==='support'&&!$denied?new SupportUsLinks('PlanCheck'):null,
+     'agentAccess'=>$section==='agent'&&!$denied&&$uid!==null?$this->agentSettings->payload($uid):[],
    ];
    return $this->page('settings',$this->catalog->label($this->l,$section),'settings','settings',$this->catalog->help($this->l,$section),null,$section,'',$extra);
  }

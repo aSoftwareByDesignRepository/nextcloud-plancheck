@@ -22,6 +22,29 @@ class Application extends App implements IBootstrap {
    $ctx->registerNotifierService(\OCA\PlanCheck\Notification\Notifier::class);
    if(method_exists($ctx,'registerReferenceProvider')) $ctx->registerReferenceProvider(\OCA\PlanCheck\Reference\CardReferenceProvider::class);
    if(method_exists($ctx,'registerSearchProvider')) $ctx->registerSearchProvider(\OCA\PlanCheck\Search\CardSearchProvider::class);
+   // _shared/agent-auth pack — scoped AI-agent tokens (FM-OV-10, suite MCP
+   // contract). The middleware verifies token, seat, scope, confirm gate
+   // and mutation budget before a tool route runs.
+   $ctx->registerService(\OCA\PlanCheck\Repair\EnsureAgentTables::class, fn($c)=>new \OCA\PlanCheck\Repair\EnsureAgentTables($c->get(\OCP\IDBConnection::class)));
+   $ctx->registerService(\OCA\PlanCheck\Repair\UninstallAgentTables::class, fn($c)=>new \OCA\PlanCheck\Repair\UninstallAgentTables($c->get(\OCP\IDBConnection::class)));
+   $ctx->registerService(\OCA\PlanCheck\Agent\AgentManifest::class, fn($c)=>new \OCA\PlanCheck\Agent\AgentManifest(self::APP_ID,\dirname(__DIR__,2).'/appinfo/agent-manifest.json'));
+   $ctx->registerService(\OCA\PlanCheck\Agent\AgentSeatGate::class, fn($c)=>new \OCA\PlanCheck\Agent\PlanCheckAgentSeatGate($c->get(\OCA\PlanCheck\Service\LicenseService::class)));
+   $ctx->registerService(\OCA\PlanCheck\Agent\AgentAccessGate::class, fn($c)=>new \OCA\PlanCheck\Agent\PlanCheckAgentAccessGate($c->get(\OCA\PlanCheck\Service\PermissionService::class)));
+   $ctx->registerService(\OCA\PlanCheck\Middleware\AgentAuthMiddleware::class, fn($c)=>new \OCA\PlanCheck\Middleware\AgentAuthMiddleware(
+     $c->get(\OCP\IRequest::class),
+     $c->get(\OCA\PlanCheck\Agent\AgentContext::class),
+     $c->get(\OCA\PlanCheck\Agent\AgentTokenService::class),
+     $c->get(\OCA\PlanCheck\Agent\AgentManifest::class),
+     $c->get(\OCA\PlanCheck\Agent\AgentSeatGate::class),
+     $c->get(\OCA\PlanCheck\Agent\AgentAuditMapper::class),
+     $c->get(\Psr\Log\LoggerInterface::class),
+     self::APP_ID,
+     $c->get(\OCA\PlanCheck\Agent\AgentWebhookDispatcher::class),
+     $c->get(\OCA\PlanCheck\Agent\AgentAccessGate::class),
+     $c->get(\OCP\L10N\IFactory::class),
+   ));
+   $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\AgentAuthMiddleware::class);
+   $ctx->registerEventListener(\OCP\User\Events\UserDeletedEvent::class, \OCA\PlanCheck\Listener\AgentUserDeletedListener::class);
  }
  public function boot(IBootContext $ctx): void {
    $c=$ctx->getAppContainer();

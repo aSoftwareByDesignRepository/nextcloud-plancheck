@@ -16,7 +16,7 @@
  </nav>
  <?php
  $partial = (string)($_['settingsPartial'] ?? '');
- $allowedPartials = ['access', 'boards', 'license', 'import', 'administration', 'personal', 'support'];
+ $allowedPartials = ['access', 'boards', 'license', 'agent', 'import', 'administration', 'personal', 'support'];
  if (in_array($partial, $allowedPartials, true)) {
    include __DIR__ . '/parts/settings/' . $partial . '.php';
  }
