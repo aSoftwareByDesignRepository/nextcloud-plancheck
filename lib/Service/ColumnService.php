@@ -116,7 +116,7 @@ class ColumnService
 			}
 		}
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$this->db->beginTransaction();
 			try {

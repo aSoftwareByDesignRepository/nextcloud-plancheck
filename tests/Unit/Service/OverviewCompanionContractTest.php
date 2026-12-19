@@ -25,6 +25,7 @@ final class OverviewCompanionContractTest extends TestCase {
 			$this->createMock(\OCA\PlanCheck\Service\BoardService::class),
 			$license,
 			$this->createMock(\OCP\AppFramework\Utility\ITimeFactory::class),
+			$this->createMock(\Psr\Log\LoggerInterface::class),
 		);
 		$overview = $this->getMockBuilder(OverviewService::class)->disableOriginalConstructor()->onlyMethods(['overview'])->getMock();
 		$overview->method('overview')->willReturn(['view' => 'my', 'groups' => [], 'totalMatching' => 0, 'truncated' => false]);

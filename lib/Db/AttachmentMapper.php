@@ -30,6 +30,24 @@ class AttachmentMapper extends QBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * Archive-path orphans: attachments whose OWN deleted_at is null but whose
+	 * card was soft-deleted before $cutoff. Archiving a card never stamped its
+	 * attachments, so the plain retention purge could never see them (EC-07
+	 * archive sub-path, documented 2026-12-11). CleanupJob purges blob + row.
+	 *
+	 * @return Attachment[]
+	 */
+	public function findOrphanedByDeletedCards(string $cutoff): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('a.*')->from($this->getTableName(), 'a')
+			->innerJoin('a', 'plc_cards', 'c', $qb->expr()->eq('c.id', 'a.card_id'))
+			->where($qb->expr()->isNotNull('c.deleted_at'))
+			->andWhere($qb->expr()->lt('c.deleted_at', $qb->createNamedParameter($cutoff)))
+			->andWhere($qb->expr()->isNull('a.deleted_at'));
+		return $this->findEntities($qb);
+	}
+
 	public function find(int $id): Attachment {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())->where($qb->expr()->eq('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)));

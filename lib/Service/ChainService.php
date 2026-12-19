@@ -101,7 +101,7 @@ class ChainService
 	{
 		$boardId = (int)$board->getId();
 		$lockKey = self::LOCK_PREFIX . $boardId;
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$last = $this->chainMapper->findLast($boardId);
 			$seq = $last === null ? 1 : (int)$last->getSeq() + 1;

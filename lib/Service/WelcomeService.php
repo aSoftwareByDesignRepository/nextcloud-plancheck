@@ -9,24 +9,18 @@ class WelcomeService {
    if((string)$this->config->getUserValue($uid,'plancheck','welcome_seeded','0')==='1') return null;
    // Only seed when user has no boards at all (first-run).
    if($this->perms->boardsForUser($uid)!==[]) { $this->mark($uid); return null; }
-   $isDe=str_starts_with(strtolower($this->l->getLanguageCode()??'en'),'de');
-   $cols=$isDe?['Zu erledigen','In Arbeit','Erledigt']:['To do','Doing','Done'];
-   $board=$this->boards->create($uid,$isDe?'Willkommen bei PlanCheck':'Welcome to PlanCheck',null,$cols);
+   $cols=[$this->l->t('To do'),$this->l->t('Doing'),$this->l->t('Done')];
+   $board=$this->boards->create($uid,$this->l->t('Welcome to PlanCheck'),null,$cols);
    $columns=$this->cols->forBoard((int)$board->getId());
-   $seed=$isDe?[
-     [0,'Ziehe eine Karte in eine andere Spalte','Verschiebe mich nach „In Arbeit“ — oder drücke Enter auf einer Karte und nutze „Karte verschieben“.'],
-     [0,'Füge deine erste Karte hinzu','Titel genügt. Alles Weitere lebt in der Kartendetailansicht.'],
-     [1,'Buche Zeit aus einer Karte','Verknüpfe ein Projekt aus PlanCheck-Karte und buche Zeit — sie landet direkt in ProjectCheck.'],
-     [1,'Vergib Labels und Zuständige','Labels machen Status sichtbar, Zuständige machen Verantwortung klar.'],
-     [2,'Hake Checklisten ab','Öffne eine Karte und arbeite die Checkliste ab.'],
-     [2,'Teile dieses Board mit deinem Team','Über die drei Punkte am Board: Nutzer oder Gruppen einladen.'],
-   ]:[
-     [0,'Drag a card to another column','Move me to Doing — or press Enter on a card and use "Move card".'],
-     [0,'Add your first card','Title is enough. Everything else lives in card detail.'],
-     [1,'Book time from a card','Link a project on a card and book time — it lands directly in ProjectCheck.'],
-     [1,'Add labels and assignees','Labels make status visible, assignees make ownership clear.'],
-     [2,'Tick off checklist items','Open a card and work through its checklist.'],
-     [2,'Share this board with your team','Via the board menu: invite users or groups.'],
+   /* Seeded content goes through the user's own catalog: hardcoded EN/DE
+      arrays silently fell back to English for every other shipped locale. */
+   $seed=[
+     [0,$this->l->t('Drag a card to another column'),$this->l->t('Move me to Doing — or press Enter on a card and use "Move card".')],
+     [0,$this->l->t('Add your first card'),$this->l->t('Title is enough. Everything else lives in card detail.')],
+     [1,$this->l->t('Book time from a card'),$this->l->t('Link a project on a card and book time — it lands directly in ProjectCheck.')],
+     [1,$this->l->t('Add labels and assignees'),$this->l->t('Labels make status visible, assignees make ownership clear.')],
+     [2,$this->l->t('Tick off checklist items'),$this->l->t('Open a card and work through its checklist.')],
+     [2,$this->l->t('Share this board with your team'),$this->l->t('Via the board menu: invite users or groups.')],
    ];
    foreach($seed as [$ci,$title,$desc]){ if(isset($columns[$ci])) $this->cards->create($board,$columns[$ci],$uid,$title,$desc); }
    $this->mark($uid);

@@ -37,6 +37,8 @@ final class TransferManifest extends AbstractTransferManifest
 			'app_admin_users' => ['class' => 'plain', 'security' => true, 'refs' => ['kind' => 'uid_list_json'], 'section' => 'access'],
 			'app_admin_group' => ['class' => 'plain', 'security' => true, 'section' => 'access'],
 			'guest_portal_enabled' => ['class' => 'plain', 'security' => true, 'section' => 'access'],
+			// Admin policy: may users mint their own AI tokens (agent-auth pack).
+			'agent_self_mint' => ['class' => 'plain', 'security' => true, 'section' => 'access'],
 			// ── feature/attachment policy ──
 			'evidence_chain_default' => ['class' => 'plain', 'section' => 'access'],
 			'attachment_max_mb' => ['class' => 'plain', 'section' => 'access'],

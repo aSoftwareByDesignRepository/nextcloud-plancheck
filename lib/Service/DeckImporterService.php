@@ -26,7 +26,10 @@ class DeckImporterService {
    $colNo=0; foreach($lists as $li){ $colNo++; if(!is_array($li)) throw new ValidationException(['file'=>'parse_error'],'parse_error'); $lcards=$li['cards']??[]; if(!is_array($lcards)) $lcards=[]; $totalCards+=count($lcards); foreach($lcards as $c){ if(is_array($c)&&is_scalar($c['description']??'')) $descBytes+=strlen((string)($c['description']??'')); } $plan[]=['title'=>is_scalar($li['title']??null)?(string)$li['title']:('Column '.$colNo),'cards'=>$lcards,'isDone'=>!empty($li['isDoneColumn'])]; }
    if(count($plan)>self::MAX_COLS){ $report['skipped'][]='columns_over_ceiling:'.(count($plan)-self::MAX_COLS); $plan=array_slice($plan,0,self::MAX_COLS); }
    if($totalCards>self::MAX_CARDS||$descBytes>self::MAX_DESC_TOTAL){ throw new ValidationException(['file'=>'ceiling_exceeded'],'ceiling_exceeded'); }
-   $titleBase=trim($boardTitle)!==''?trim($boardTitle):(string)($data['title']??'Imported board');
+   // Attacker-controlled JSON: never cast a non-scalar title (array → "Array").
+ $rawTitle=$data['title']??null;
+ $titleBase=trim($boardTitle)!==''?trim($boardTitle):(is_scalar($rawTitle)?trim((string)$rawTitle):'Imported board');
+ if($titleBase==='') $titleBase='Imported board';
    $board=null;
    try{
      $this->db->beginTransaction();

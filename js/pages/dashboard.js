@@ -82,13 +82,18 @@ function renderBoards(){
     if(b.updatedAt) inner.appendChild(el('span',{class:'plc-board-tile__meta',text:t('Updated')+' '+PLC.fmtDate(b.updatedAt)}));
     if(b.archived) meta.push(PLC.badge('neutral',t('archived')));
     if(meta.length) inner.appendChild(el('span',{class:'plc-board-tile__badges'},meta));
-    var tile=el('a',{class:'plc-board-tile',href:boardUrl(b.id),'aria-label':String(b.title||'')},[inner]);
+    /* No aria-label: it overrode the richer visible text (title + updated +
+       role badge) and violated WCAG 2.5.3 (label in name). Content names it. */
+    var tile=el('a',{class:'plc-board-tile',href:boardUrl(b.id)},[inner]);
     grid.appendChild(tile);
   });
   var emptyMsg=$('plc-boards-empty-filter');
   if(emptyMsg) emptyMsg.hidden=list.length!==0;
-  var countText=t('%s boards',[list.length]);
-  var c1=$('plc-boards-count'); if(c1) c1.textContent=t('%s boards',[allBoards.length]);
+  /* Both forms are complete catalog strings: no '(s)' suffix hacking, and
+     translators see the singular as its own msgid. */
+  var boardsCount=function(n){ return n===1?t('One board'):t('%s boards',[n]); };
+  var countText=boardsCount(list.length);
+  var c1=$('plc-boards-count'); if(c1) c1.textContent=boardsCount(allBoards.length);
   var c2=$('plc-board-filter-count'); if(c2) c2.textContent=countText;
 }
 

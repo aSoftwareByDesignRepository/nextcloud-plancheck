@@ -569,25 +569,26 @@
    redundant cue only — the label text always carries the meaning. */
 /* Scoped past badges.css (#content… .plc-badge__dot) which otherwise wins. */
 #app-content.plc-app .plc-badge--label .plc-badge__dot { background:var(--plc-primary); }
-#app-content.plc-app .plc-badge--label[data-color="red"] .plc-badge__dot { background:#d31a1a; }
-#app-content.plc-app .plc-badge--label[data-color="orange"] .plc-badge__dot { background:#e67e00; }
-#app-content.plc-app .plc-badge--label[data-color="yellow"] .plc-badge__dot { background:#c9a400; }
-#app-content.plc-app .plc-badge--label[data-color="green"] .plc-badge__dot { background:#2d9d4e; }
-#app-content.plc-app .plc-badge--label[data-color="blue"] .plc-badge__dot { background:#1a6fd4; }
-#app-content.plc-app .plc-badge--label[data-color="purple"] .plc-badge__dot { background:#7b3fd4; }
-#app-content.plc-app .plc-badge--label[data-color="gray"] .plc-badge__dot { background:#8a8a8a; }
+#app-content.plc-app .plc-badge--label[data-color="red"] .plc-badge__dot { background:var(--plc-label-red); }
+#app-content.plc-app .plc-badge--label[data-color="orange"] .plc-badge__dot { background:var(--plc-label-orange); }
+#app-content.plc-app .plc-badge--label[data-color="yellow"] .plc-badge__dot { background:var(--plc-label-yellow); }
+#app-content.plc-app .plc-badge--label[data-color="green"] .plc-badge__dot { background:var(--plc-label-green); }
+#app-content.plc-app .plc-badge--label[data-color="blue"] .plc-badge__dot { background:var(--plc-label-blue); }
+#app-content.plc-app .plc-badge--label[data-color="purple"] .plc-badge__dot { background:var(--plc-label-purple); }
+#app-content.plc-app .plc-badge--label[data-color="gray"] .plc-badge__dot { background:var(--plc-label-gray); }
 .plc-filter[data-color]:not([data-color=""])::before { content:''; width:.5rem; height:.5rem; border-radius:50%; background:var(--plc-primary); margin-inline-end:var(--plc-space-1); flex:0 0 auto; }
-#app-content.plc-app .plc-filter[data-color="red"]::before { background:#d31a1a; }
-#app-content.plc-app .plc-filter[data-color="orange"]::before { background:#e67e00; }
-#app-content.plc-app .plc-filter[data-color="yellow"]::before { background:#c9a400; }
-#app-content.plc-app .plc-filter[data-color="green"]::before { background:#2d9d4e; }
-#app-content.plc-app .plc-filter[data-color="blue"]::before { background:#1a6fd4; }
-#app-content.plc-app .plc-filter[data-color="purple"]::before { background:#7b3fd4; }
-#app-content.plc-app .plc-filter[data-color="gray"]::before { background:#8a8a8a; }
+#app-content.plc-app .plc-filter[data-color="red"]::before { background:var(--plc-label-red); }
+#app-content.plc-app .plc-filter[data-color="orange"]::before { background:var(--plc-label-orange); }
+#app-content.plc-app .plc-filter[data-color="yellow"]::before { background:var(--plc-label-yellow); }
+#app-content.plc-app .plc-filter[data-color="green"]::before { background:var(--plc-label-green); }
+#app-content.plc-app .plc-filter[data-color="blue"]::before { background:var(--plc-label-blue); }
+#app-content.plc-app .plc-filter[data-color="purple"]::before { background:var(--plc-label-purple); }
+#app-content.plc-app .plc-filter[data-color="gray"]::before { background:var(--plc-label-gray); }
 .plc-avatar { display:inline-flex; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; border-radius:50%; background:color-mix(in srgb,var(--plc-primary) 18%,var(--plc-bg-card)); border:1px solid color-mix(in srgb,var(--plc-primary) 35%,transparent); color:var(--plc-text); font-size:var(--plc-fs-xs); font-weight:700; line-height:1; }
-.plc-card__actions { display:flex; gap:var(--plc-space-2); justify-content:flex-end; margin-top:auto; padding-top:var(--plc-space-2); border-top:1px solid var(--plc-border); opacity:.55; transition:opacity .15s ease; }
-.plc-kanban-card:hover .plc-card__actions, .plc-kanban-card:focus-within .plc-card__actions { opacity:1; }
-@media (hover:none) { .plc-card__actions { opacity:1; } }
+/* No resting opacity dimming: at .55 the Move/Open labels measured 3.69:1
+   on white (WCAG 1.4.3 fail, Lighthouse 2026-12-17). Tertiary button styling
+   already conveys hierarchy; the a11y-critical actions stay fully legible. */
+.plc-card__actions { display:flex; gap:var(--plc-space-2); justify-content:flex-end; margin-top:auto; padding-top:var(--plc-space-2); border-top:1px solid var(--plc-border); }
 #app-content.plc-app .plc-add-card { width:100%; border:1px dashed var(--plc-border-strong) !important; border-radius:var(--plc-radius-md); background:transparent; }
 #app-content.plc-app .plc-add-card:hover { border-color:var(--plc-primary) !important; background:var(--plc-bg-soft); }
 @media (prefers-reduced-motion:reduce){ .plc-kanban-card{transition:none;} .plc-kanban-card:hover{transform:none;} .plc-card__actions{transition:none;} }
@@ -644,8 +645,31 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 @media (prefers-contrast: more){ .plc-card-detail__meta,.plc-checklist__label,.plc-comment,.plc-card-detail__booktime-form{ border-width:2px; } }
 @media (forced-colors: active){ .plc-card-detail__progress-fill{ border:1px solid CanvasText; } .plc-checklist__label--done .plc-checklist__text{ text-decoration:line-through; } }
 .plc-activity-list { display:flex; flex-direction:column; gap:var(--plc-space-1); margin:0; padding-inline-start:var(--plc-space-5); }
+.plc-activity__time { color:var(--plc-muted); font-size:var(--plc-fs-sm); }
 .plc-locked { border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius-md); padding:var(--plc-space-4); background:var(--plc-bg-soft); }
 .plc-token-plain { overflow-wrap:anywhere; }
+/* Guest token rows (FM-19): label/expiry text + revoke control. */
+.plc-guest-token-row { display:flex; align-items:center; justify-content:space-between; gap:var(--plc-space-2); flex-wrap:wrap; padding-block:var(--plc-space-2); border-bottom:1px solid var(--plc-border); }
+.plc-guest-token-meta { min-width:0; overflow-wrap:anywhere; }
+/* Share management (FM-02): one row per participant + role control. */
+.plc-share-list { display:flex; flex-direction:column; gap:var(--plc-space-2); }
+.plc-share-row { display:flex; align-items:center; gap:var(--plc-space-2); flex-wrap:wrap; padding-block:var(--plc-space-2); border-bottom:1px solid var(--plc-border); }
+.plc-share-row__who { flex:1 1 10rem; min-width:0; font-weight:600; overflow-wrap:anywhere; }
+.plc-share-row .plc-select { flex:0 1 10rem; }
+.plc-share-sep { border:0; border-top:1px solid var(--plc-border); margin-block:var(--plc-space-4); }
+.plc-share-add { display:flex; flex-direction:column; gap:var(--plc-space-3); }
+/* Attachments (MH-05): list rows + upload row. */
+.plc-attachment-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--plc-space-2); }
+.plc-attachment { display:flex; align-items:center; gap:var(--plc-space-2); flex-wrap:wrap; padding:var(--plc-space-2) var(--plc-space-3); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); }
+.plc-attachment__name { flex:1 1 10rem; min-width:0; overflow-wrap:anywhere; font-weight:600; }
+.plc-attachment__size { color:var(--plc-muted); font-size:var(--plc-fs-sm); }
+/* Mobile column switcher (§10): pills above the fold, board shows one column. */
+.plc-column-switcher { display:none; }
+.plc-column-switcher[hidden] { display:none; }
+.plc-column-switcher__pill { flex:0 0 auto; min-height:var(--plc-touch); padding:var(--plc-space-2) var(--plc-space-4); border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius-pill); background:var(--plc-bg-card); color:var(--plc-text); font-weight:600; cursor:pointer; }
+.plc-column-switcher__pill[aria-pressed="true"] { background:var(--plc-primary); color:var(--plc-bg); border-color:var(--plc-primary); }
+@media (max-width:768.98px){ .plc-column-switcher { display:flex; gap:var(--plc-space-2); overflow-x:auto; padding-block:var(--plc-space-2); } }
+@media (forced-colors: active){ .plc-column-switcher__pill[aria-pressed="true"] { outline:2px solid Highlight; outline-offset:-2px; } }
 .plc-stat { display:flex; flex-direction:column; gap:var(--plc-space-1); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); padding:var(--plc-space-4); }
 .plc-stat__value { font-size:var(--plc-fs-2xl); font-weight:700; font-variant-numeric:var(--plc-tab-num); }
 .plc-stat__label { color:var(--plc-muted); font-size:var(--plc-fs-sm); }

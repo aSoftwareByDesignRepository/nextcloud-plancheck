@@ -76,7 +76,7 @@ class CardService
 		// pick the same position (kb26 probe: 12 parallel creates produced
 		// a duplicate position). Same pattern as patch()/move().
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$this->db->beginTransaction();
 			try {
@@ -123,7 +123,7 @@ class CardService
 		// Two concurrent PATCHes with the same expectedRevision serialize
 		// here; the loser re-reads the winner's revision and gets 409.
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$this->db->beginTransaction();
 			try {
@@ -200,7 +200,7 @@ class CardService
 		$dest = $this->columns->columnOr404($destColumnId, (int)$board->getId());
 
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$this->db->beginTransaction();
 			try {
@@ -260,7 +260,7 @@ class CardService
 	public function archive(Card $card, Board $board, string $actorUid, ?int $expectedRevision): Card
 	{
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$this->db->beginTransaction();
 			try {
@@ -322,7 +322,7 @@ class CardService
 		// revision conflict (409) instead of silently overwriting, and a
 		// caller-supplied expectedRevision is CAS-checked when present.
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		$added = [];
 		try {
 			$this->db->beginTransaction();
@@ -370,7 +370,7 @@ class CardService
 		// Same serialization as setAssignees(): board lock + fresh re-read
 		// + revision bump; expectedRevision CAS-checked when supplied.
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$this->db->beginTransaction();
 			try {
@@ -413,7 +413,7 @@ class CardService
 		// atomic, else concurrent adds pick the same position (kb26 probe:
 		// 12 parallel adds produced duplicate checkitem positions).
 		$lockKey = 'plancheck/board/' . (int)$board->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		try {
 			$this->db->beginTransaction();
 			try {
@@ -520,6 +520,16 @@ class CardService
 		foreach ($this->assigneeMapper->findByCardIds($ids) as $a) {
 			$assignees[(int)$a->getCardId()][] = (string)$a->getUid();
 		}
+		/* Principle 26: person fields render display names, never raw uids
+		   (LDAP/OIDC uids are unreadable). Resolve once for the whole page. */
+		$assigneeNameMap = [];
+		foreach ($assignees as $uids) {
+			foreach ($uids as $u) {
+				if (isset($assigneeNameMap[$u])) continue;
+				$user = $this->userManager->get($u);
+				$assigneeNameMap[$u] = $user !== null ? ((string)$user->getDisplayName() ?: $u) : $u;
+			}
+		}
 		$labelIds = [];
 		foreach ($this->cardLabelMapper->findByCardIds($ids) as $l) {
 			$labelIds[(int)$l->getCardId()][] = (int)$l->getLabelId();
@@ -554,6 +564,10 @@ class CardService
 				'cardDone' => $board !== null && ($doneMap[(int)$card->getColumnId()] ?? false),
 				'checklist' => ['done' => (int)$chk['done'], 'total' => (int)$chk['total']],
 				'assignees' => $assignees[$cardId] ?? [],
+				'assigneeNames' => array_combine(
+					$assignees[$cardId] ?? [],
+					array_map(static fn (string $u): string => $assigneeNameMap[$u] ?? $u, $assignees[$cardId] ?? [])
+				) ?: new \stdClass(),
 				'labelIds' => $labelIds[$cardId] ?? [],
 				'bookedMinutes' => (int)($booked[$cardId] ?? 0),
 				'createdBy' => (string)$card->getCreatedBy(),

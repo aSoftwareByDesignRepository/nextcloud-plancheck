@@ -411,6 +411,12 @@
 	gap: var(--plc-space-3);
 	margin-bottom: var(--plc-space-5);
 }
+/* Inside <main> the flex gap already separates the header from the first
+   section; the standalone margin would double the spacing. Kept scoped so
+   apps still on the old structure keep their exact layout. */
+#plc-main-content > .plc-page-header {
+	margin-bottom: 0;
+}
 #app-content.plc-app .plc-breadcrumb {
 	font-size: var(--plc-fs-sm);
 	line-height: var(--plc-line-tight);

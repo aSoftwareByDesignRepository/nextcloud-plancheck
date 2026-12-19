@@ -16,11 +16,15 @@ use OCA\PlanCheck\Service\IconCatalog;
   <button type="button" class="plc-btn plc-btn--tertiary" id="plc-clear-filters" hidden><?php p($l->t('Clear filters')); ?></button>
 
   <span class="plc-board-toolbar__spacer"></span>
+  <button type="button" class="plc-btn plc-btn--secondary" id="plc-share-btn" hidden><?php p($l->t('Share')); ?></button>
+  <button type="button" class="plc-btn plc-btn--secondary" id="plc-board-actions-btn" hidden><?php p($l->t('Board actions')); ?></button>
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-add-column-btn"><?php p($l->t('Add column')); ?></button>
   <button type="button" class="plc-btn plc-btn--primary" id="plc-new-board-btn"><?php p($l->t('New board')); ?></button>
  </div>
 
  <p class="plc-hint" id="plc-teacher"<?php if(!empty($_['teacherDismissed'])): ?> hidden<?php endif; ?>><?php p($l->t('Drag cards between columns — or press Enter on a card to move it.')); ?> <button type="button" id="plc-teacher-dismiss" class="plc-btn plc-btn--tertiary"><?php p($l->t('Dismiss')); ?></button></p>
+
+ <div id="plc-column-switcher" class="plc-column-switcher" role="group" aria-label="<?php p($l->t('Columns')); ?>" hidden></div>
 
  <div id="plc-board-loading" aria-busy="true"><p class="plc-loading" role="status"><?php p($l->t('Loading…')); ?></p></div>
  <div id="plc-board-error" hidden></div>

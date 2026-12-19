@@ -145,7 +145,7 @@ class TimeBridgeService
 		}
 
 		$lockKey = 'plancheck/book/' . (int)$card->getId();
-		\OCA\PlanCheck\Support\ExclusiveLock::acquire($this->locking, $lockKey);
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
 		$booking = null;
 		try {
 			$this->db->beginTransaction();

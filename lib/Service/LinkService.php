@@ -10,6 +10,7 @@ use OCA\PlanCheck\Db\Link;
 use OCA\PlanCheck\Db\LinkMapper;
 use OCA\PlanCheck\Exception\NotFoundException;
 use OCA\PlanCheck\Exception\ValidationException;
+use OCA\PlanCheck\Support\DbError;
 use OCP\App\IAppManager;
 use OCP\IUserManager;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -76,7 +77,21 @@ class LinkService
 		$link->setTargetId($targetId);
 		$link->setCreatedBy($actorUid);
 		$link->setCreatedAt($this->now());
-		$link = $this->linkMapper->insert($link);
+		try {
+			$link = $this->linkMapper->insert($link);
+		} catch (\Throwable $e) {
+			// Two requests past the same pre-check: the UNIQUE index decides.
+			// The loser returns the winner's row (still one activity entry).
+			if (!DbError::isUniqueConstraint($e)) {
+				throw $e;
+			}
+			foreach ($this->linkMapper->findByCard((int)$card->getId()) as $existing) {
+				if ($existing->getTargetApp() === $targetApp && $existing->getTargetType() === $targetType && $existing->getTargetId() === $targetId) {
+					return $existing;
+				}
+			}
+			throw $e;
+		}
 		$this->activity->record($board, (int)$card->getId(), $actorUid, 'link_created', [
 			'targetApp' => $targetApp, 'targetType' => $targetType, 'targetId' => $targetId,
 		]);

@@ -171,11 +171,18 @@
 
 	/* ---------- formatting ---------- */
 
+	// Dates follow the UI language Nextcloud renders (<html lang>), not the
+	// browser's OS locale: a German UI must not show "Dec 17, 2026".
+	function uiLocale() {
+		var lang = document.documentElement && document.documentElement.lang;
+		return lang ? String(lang) : undefined;
+	}
+
 	function fmtDate(iso) {
 		if (!iso) return '—';
 		try {
 			var d = String(iso).length === 10 ? iso + 'T00:00:00' : iso;
-			return new Date(d).toLocaleDateString(undefined, {
+			return new Date(d).toLocaleDateString(uiLocale(), {
 				year: 'numeric', month: 'short', day: 'numeric'
 			});
 		} catch (e) { return iso; }
@@ -184,7 +191,7 @@
 	function fmtDateTime(iso) {
 		if (!iso) return '—';
 		try {
-			return new Date(iso).toLocaleString(undefined, {
+			return new Date(iso).toLocaleString(uiLocale(), {
 				year: 'numeric', month: 'short', day: 'numeric',
 				hour: '2-digit', minute: '2-digit'
 			});
@@ -330,11 +337,12 @@
 			unanchorResults();
 		}
 
-		/* Inside a <dialog> the absolute dropdown is clipped by the dialog's
-		   own overflow + max-height — it can only be *scrolled* into view,
-		   never shown whole. Render it position:fixed against the viewport
-		   instead (top layer escapes every overflow ancestor), anchored to
-		   the picker's bottom edge; re-anchor while open on scroll/resize.
+		/* Inside a <dialog> — or any overflow-clipped ancestor like a
+		   plc-filter-panel card — the absolute dropdown is cut off: it can
+		   only be *scrolled* into view, never shown whole. Render it
+		   position:fixed against the viewport instead (escapes every
+		   overflow ancestor), anchored to the picker's bottom edge;
+		   re-anchor while open on scroll/resize.
 		   The dialog ancestor is looked up LAZILY on every anchor: callers
 		   routinely init the picker while building the dialog body, before
 		   the body sits inside any <dialog> — a captured closest() is null
@@ -346,6 +354,29 @@
 		var dlgEl = null;
 		function inDialog() {
 			return !!(input.closest && input.closest('dialog'));
+		}
+		/* A <dialog> is not the only clipper: any ancestor with non-visible
+		   overflow (cards like plc-filter-panel, scroll regions) cuts the
+		   absolute dropdown the same way. Only pay the fixed-position cost
+		   when the rendered list would actually overflow such an ancestor —
+		   a field sitting near a card's bottom edge is the real trigger
+		   (owner report 2026-12-17: filter-panel combobox clipped mid-list).
+		   Measured while still position:absolute, i.e. before first anchor. */
+		function needsAnchor() {
+			if (inDialog()) return true;
+			if (results.hidden || !results.parentElement) return false;
+			var rr = results.getBoundingClientRect();
+			var n = results.parentElement;
+			while (n && n !== document.body) {
+				var cs = getComputedStyle(n);
+				if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+					var nr = n.getBoundingClientRect();
+					if (rr.bottom > nr.bottom + 1 || rr.top < nr.top - 1 ||
+						rr.right > nr.right + 1 || rr.left < nr.left - 1) return true;
+				}
+				n = n.parentElement;
+			}
+			return false;
 		}
 		/* Esc while the listbox is open inside a dialog also fires the
 		   dialog's native 'cancel' — a UA-level close that keydown
@@ -368,7 +399,8 @@
 			if (single) { var s = state.selected[0]; input.value = s ? s.label : ''; }
 		}
 		function anchorResults() {
-			if (!inDialog() || !results.parentElement) return;
+			if (!results.parentElement) return;
+			if (!anchored && !needsAnchor()) return;
 			var r = results.parentElement.getBoundingClientRect();
 			var below = window.innerHeight - r.bottom - 8;
 			var above = r.top - 8;

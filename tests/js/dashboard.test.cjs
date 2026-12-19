@@ -152,7 +152,7 @@ async function main() {
   assert(allText.includes('No due date'), 'undated card shows No due date');
   const gridTitles = byId['plc-board-grid'].children.map((a) => a.textContent);
   assert(gridTitles.length === 1 && gridTitles[0].includes('Alpha'), '?filter=owned shows only owned tile, got ' + JSON.stringify(gridTitles));
-  assert(byId['plc-board-filter-count'].textContent.includes('1'), 'filter count shows 1');
+  assert(byId['plc-board-filter-count'].textContent === 'One board', 'filter count uses the singular form for 1, got ' + JSON.stringify(byId['plc-board-filter-count'].textContent));
   assert(byId['plc-dashboard-stats'].children.length === 3, 'three stat tiles rendered');
   assert(byId['plc-dashboard-stats'].children[0].getAttribute('href') === '#plc-boards', 'Boards tile links to #plc-boards');
   assert(String(byId['plc-dashboard-stats'].children[1].getAttribute('href')).endsWith('/overview'), 'My cards tile links to /overview (FM-OV-06)');

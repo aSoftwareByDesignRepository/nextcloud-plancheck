@@ -13,7 +13,7 @@ use OCP\Lock\LockedException;
  * give up (rethrow) when the holder is genuinely stuck.
  */
 final class ExclusiveLock {
-	public static function acquire(ILockingProvider $provider, string $key): void {
+	public static function acquireLock(ILockingProvider $provider, string $key): void {
 		for ($i = 0; $i < 100; $i++) {
 			try {
 				$provider->acquireLock($key, ILockingProvider::LOCK_EXCLUSIVE);

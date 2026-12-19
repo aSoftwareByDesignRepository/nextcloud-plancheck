@@ -37,7 +37,9 @@ final class CompanionClaimFirstTest extends TestCase {
 		$col = new ColumnEntity(); $col->setId(3); $col->setBoardId(9);
 		$idem = $this->createMock(MobileIdemMapper::class);
 		$idem->method('findByUidKey')->willReturn(null);
-		$idem->method('insert')->willReturnCallback(function ($e) use (&$events) { $events[] = 'claim:' . $e->getIdemKey(); $this->assertSame(64, strlen((string)$e->getResponseHash()), 'claim responseHash pending placeholder must be non-empty (QBMapper omits default-equal empty string)'); $e->setId(1); return $e; });
+		$idem->method('insert')->willReturnCallback(function ($e) use (&$events) { $events[] = 'claim:' . $e->getIdemKey(); $this->assertSame(64, strlen((string)$e->getResponseHash()), 'claim responseHash pending placeholder must be non-empty (QBMapper omits default-equal empty string)');
+				$this->assertSame('{}', (string)$e->getResponseJson(), 'claim response_json placeholder must be set (NOT NULL column, QBMapper omits unset fields)');
+				$this->assertNotSame('', (string)$e->getCreatedAt(), 'claim created_at must be set (NOT NULL column, no DB default)'); $e->setId(1); return $e; });
 		$idem->method('update')->willReturnCallback(function ($e) use (&$events) { $events[] = 'update'; return $e; });
 		$cols = $this->createMock(ColumnEntityMapper::class);
 		$cols->method('findByBoard')->willReturn([$col]);
@@ -46,7 +48,7 @@ final class CompanionClaimFirstTest extends TestCase {
 		$cardSvc = $this->createMock(CardService::class);
 		$cardSvc->method('create')->willReturnCallback(function () use (&$events) { $events[] = 'create'; $c = new Card(); $c->setId(55); return $c; });
 		$cardSvc->method('serialize')->willReturn(['id' => 55]);
-		$svc = new CompanionService($idem, $this->createMock(CardMapper::class), $cols, $cardSvc, $perms, $this->createMock(BoardService::class), $this->license(), $this->time());
+		$svc = new CompanionService($idem, $this->createMock(CardMapper::class), $cols, $cardSvc, $perms, $this->createMock(BoardService::class), $this->license(), $this->time(), $this->createMock(\Psr\Log\LoggerInterface::class));
 		$resp = $svc->quickAdd('alice', 'ck-1', ['boardId' => 9, 'title' => 'Hi']);
 		$this->assertFalse($resp['replayed']);
 		$this->assertSame(['claim:ck-1', 'create', 'update'], $events, 'claim must precede card creation');
@@ -56,7 +58,7 @@ final class CompanionClaimFirstTest extends TestCase {
 	public function testNonScalarPayloadRejectedBeforeClaim(): void {
 		$cardSvc = $this->createMock(CardService::class);
 		$cardSvc->expects($this->never())->method('create');
-		$svc = new CompanionService($this->createMock(MobileIdemMapper::class), $this->createMock(CardMapper::class), $this->createMock(ColumnEntityMapper::class), $cardSvc, $this->createMock(PermissionService::class), $this->createMock(BoardService::class), $this->license(), $this->time());
+		$svc = new CompanionService($this->createMock(MobileIdemMapper::class), $this->createMock(CardMapper::class), $this->createMock(ColumnEntityMapper::class), $cardSvc, $this->createMock(PermissionService::class), $this->createMock(BoardService::class), $this->license(), $this->time(), $this->createMock(\Psr\Log\LoggerInterface::class));
 		foreach ([['boardId' => ['x'], 'title' => 'Hi'], ['boardId' => true, 'title' => 'Hi'], ['boardId' => 9, 'title' => 'Hi', 'descriptionMd' => ['x']]] as $payload) {
 			try {
 				$svc->quickAdd('alice', 'ck-guard', $payload);
@@ -78,10 +80,14 @@ final class CompanionClaimFirstTest extends TestCase {
 		$calls = 0;
 		$idem = $this->createMock(MobileIdemMapper::class);
 		$idem->method('findByUidKey')->willReturnCallback(function () use (&$calls, $inFlight) { $calls++; return $calls === 1 ? null : $inFlight; });
-		$idem->method('insert')->willThrowException(new \Exception('unique violation'));
+		$idem->method('insert')->willThrowException((function () {
+			$e = $this->createMock(\OCP\DB\Exception::class);
+			$e->method('getReason')->willReturn(\OCP\DB\Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
+			return $e;
+		})());
 		$cardSvc = $this->createMock(CardService::class);
 		$cardSvc->expects($this->never())->method('create');
-		$svc = new CompanionService($idem, $this->createMock(CardMapper::class), $this->createMock(ColumnEntityMapper::class), $cardSvc, $this->createMock(PermissionService::class), $this->createMock(BoardService::class), $this->license(), $this->time());
+		$svc = new CompanionService($idem, $this->createMock(CardMapper::class), $this->createMock(ColumnEntityMapper::class), $cardSvc, $this->createMock(PermissionService::class), $this->createMock(BoardService::class), $this->license(), $this->time(), $this->createMock(\Psr\Log\LoggerInterface::class));
 		try {
 			$svc->quickAdd('alice', 'ck-2', ['boardId' => 9, 'title' => 'Hi']);
 			$this->fail('expected idempotency_in_progress');

@@ -205,6 +205,9 @@ async function boot(apiCalls, dialogs, pickerState) {
     URL, URLSearchParams, AbortController, console, FormData,
     setTimeout, clearTimeout, setImmediate,
     innerWidth: 1280,
+    matchMedia: (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+    addEventListener() {},
+    removeEventListener() {},
   };
   sandbox.window = sandbox;
   sandbox.window.innerWidth = 1280;

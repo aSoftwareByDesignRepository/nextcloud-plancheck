@@ -141,6 +141,7 @@ final class GuestTokenAndCompanionTest extends TestCase
 			$this->createMock(BoardService::class),
 			$license,
 			$this->fixedTime(),
+			$this->createMock(\Psr\Log\LoggerInterface::class),
 		);
 
 		try {

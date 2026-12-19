@@ -12,8 +12,10 @@ use OCA\PlanCheck\Db\ColumnEntity;
 use OCA\PlanCheck\Db\ColumnEntityMapper;
 use OCA\PlanCheck\Db\CardMapper;
 use OCA\PlanCheck\Exception\ValidationException;
+use OCA\PlanCheck\Support\DbError;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
+use OCP\Lock\ILockingProvider;
 use OCP\IConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IUserManager;
@@ -39,6 +41,7 @@ class BoardService
 		private readonly IConfig $config,
 		private readonly ITimeFactory $timeFactory,
 		private readonly IDBConnection $db,
+		private readonly ILockingProvider $locking,
 	) {
 	}
 
@@ -128,26 +131,51 @@ class BoardService
 		} else {
 			throw new ValidationException(['ptype' => 'ptype_invalid']);
 		}
-		$existing = $this->boardShareMapper->findOne((int)$board->getId(), $ptype, $participantId);
-		if ($existing !== null) {
-			$existing->setRole($role);
-			$share = $this->boardShareMapper->update($existing);
-			$this->activity->record($board, null, $actorUid, 'share_updated', ['ptype' => $ptype, 'participant' => $participantId, 'role' => $role]);
+		// Serialize share grants per board: pre-check + insert is a classic
+		// check-then-act race; the UNIQUE index stays as the backstop below.
+		$lockKey = 'plancheck/board/' . (int)$board->getId();
+		\OCA\PlanCheck\Support\ExclusiveLock::acquireLock($this->locking, $lockKey);
+		try {
+			$existing = $this->boardShareMapper->findOne((int)$board->getId(), $ptype, $participantId);
+			if ($existing !== null) {
+				$existing->setRole($role);
+				$share = $this->boardShareMapper->update($existing);
+				$this->activity->record($board, null, $actorUid, 'share_updated', ['ptype' => $ptype, 'participant' => $participantId, 'role' => $role]);
+				return $share;
+			}
+			$shares = $this->boardShareMapper->findByBoard((int)$board->getId());
+			if (count($shares) >= self::MAX_SHARES) {
+				throw new ValidationException(['participant' => 'share_limit_reached']);
+			}
+			$share = new BoardShare();
+			$share->setBoardId((int)$board->getId());
+			$share->setPtype($ptype);
+			$share->setParticipantId($participantId);
+			$share->setRole($role);
+			$share->setCreatedAt($this->now());
+			try {
+				$share = $this->boardShareMapper->insert($share);
+			} catch (\Throwable $e) {
+				// Concurrent grant for the same participant: the UNIQUE index
+				// decides. The loser converges on the winner's row and applies
+				// its requested role, exactly like the sequential update path.
+				if (!DbError::isUniqueConstraint($e)) {
+					throw $e;
+				}
+				$existing = $this->boardShareMapper->findOne((int)$board->getId(), $ptype, $participantId);
+				if ($existing === null) {
+					throw $e;
+				}
+				$existing->setRole($role);
+				$share = $this->boardShareMapper->update($existing);
+				$this->activity->record($board, null, $actorUid, 'share_updated', ['ptype' => $ptype, 'participant' => $participantId, 'role' => $role]);
+				return $share;
+			}
+			$this->activity->record($board, null, $actorUid, 'share_created', ['ptype' => $ptype, 'participant' => $participantId, 'role' => $role]);
 			return $share;
+		} finally {
+			$this->locking->releaseLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE);
 		}
-		$shares = $this->boardShareMapper->findByBoard((int)$board->getId());
-		if (count($shares) >= self::MAX_SHARES) {
-			throw new ValidationException(['participant' => 'share_limit_reached']);
-		}
-		$share = new BoardShare();
-		$share->setBoardId((int)$board->getId());
-		$share->setPtype($ptype);
-		$share->setParticipantId($participantId);
-		$share->setRole($role);
-		$share->setCreatedAt($this->now());
-		$share = $this->boardShareMapper->insert($share);
-		$this->activity->record($board, null, $actorUid, 'share_created', ['ptype' => $ptype, 'participant' => $participantId, 'role' => $role]);
-		return $share;
 	}
 
 	public function unshare(Board $board, string $actorUid, string $actorRole, int $shareId): void

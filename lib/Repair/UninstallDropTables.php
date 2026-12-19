@@ -88,8 +88,11 @@ class UninstallDropTables implements IRepairStep
 			$qb = $this->db->getQueryBuilder();
 			$qb->delete('migrations')->where($qb->expr()->eq('app', $qb->createNamedParameter('plancheck')));
 			$migrationsRemoved = $qb->executeStatement();
-		} catch (\Throwable) {
-			// migrations table shape is core-owned; absence must not fail uninstall.
+		} catch (\Throwable $e) {
+			// best-effort: the migrations table shape is core-owned and its
+			// absence must not fail uninstall; the dropped app tables are the
+			// actual uninstall contract and they were already verified above.
+			error_log('plancheck uninstall: migration rows not removed: ' . $e->getMessage());
 		}
 		$this->config->deleteAppValues('plancheck');
 		$snapshotsPurged = $this->purgeBackupSnapshots();

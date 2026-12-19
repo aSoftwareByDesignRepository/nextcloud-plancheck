@@ -3,9 +3,10 @@ declare(strict_types=1);
 namespace OCA\PlanCheck\Service;
 use OCA\PlanCheck\Db\Board; use OCA\PlanCheck\Db\Card; use OCA\PlanCheck\Db\MobileIdem; use OCA\PlanCheck\Db\MobileIdemMapper; use OCA\PlanCheck\Db\CardMapper; use OCA\PlanCheck\Db\ColumnEntityMapper;
 use OCA\PlanCheck\Exception\ValidationException; use OCP\AppFramework\Utility\ITimeFactory;
+use OCA\PlanCheck\Support\DbError; use Psr\Log\LoggerInterface;
 /** FM-16 companion contract: Basic app-password auth at NC layer; PLC2 seat gate; offline idempotency via plc_mobile_idem (same key+different payload=422). */
 class CompanionService {
- public function __construct(private readonly MobileIdemMapper $idem, private readonly CardMapper $cards, private readonly ColumnEntityMapper $cols, private readonly CardService $cardSvc, private readonly PermissionService $perms, private readonly BoardService $boards, private readonly LicenseService $license, private readonly ITimeFactory $time) {}
+ public function __construct(private readonly MobileIdemMapper $idem, private readonly CardMapper $cards, private readonly ColumnEntityMapper $cols, private readonly CardService $cardSvc, private readonly PermissionService $perms, private readonly BoardService $boards, private readonly LicenseService $license, private readonly ITimeFactory $time, private readonly LoggerInterface $logger) {}
  public function assertLicensed(): void { if(!$this->license->canUseCompanion()) throw new ValidationException(['license'=>'companion_unlicensed'],'companion_unlicensed'); }
  public static function requestHash(array $payload): string { ksort($payload); return hash('sha256', json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)?:''); }
  /** @return array{mycards:array, replayed?:bool} */
@@ -45,8 +46,12 @@ class CompanionService {
    // Claim-first: insert the idempotency row BEFORE creating the card, so
    // concurrent same-key calls cannot both create (insert-after-create
    // raced: the loser had already written its card before failing here).
-   $row=new MobileIdem(); $row->setUid($uid); $row->setIdemKey($idemKey); $row->setRequestHash($hash); $row->setResponseHash(hash('sha256','')); // pending placeholder (see facade note: '' would be omitted by QBMapper) $row->setResponseJson('{}'); $row->setCreatedAt($this->time->getDateTime()->format('Y-m-d H:i:s'));
-   try{$this->idem->insert($row);}catch(\Throwable){ $again=$this->idem->findByUidKey($uid,$idemKey); if($again!==null&&!hash_equals((string)$again->getRequestHash(),$hash)) throw new ValidationException(['idempotency_key'=>'idempotency_payload_mismatch'],'idempotency_payload_mismatch'); if($again!==null){ $d=json_decode((string)($again->getResponseJson()??'{}'),true); if(is_array($d)&&$d!==[]) return array_merge($d,['replayed'=>true]); } throw new ValidationException(['idempotency_key'=>'idempotency_in_progress'],'idempotency_in_progress'); }
+   $row=new MobileIdem(); $row->setUid($uid); $row->setIdemKey($idemKey); $row->setRequestHash($hash); // pending placeholder: '' equals the entity default, so QBMapper would
+// omit the column and MariaDB rejects the NOT NULL insert (live-caught).
+$row->setResponseHash(hash('sha256',''));
+$row->setResponseJson('{}');
+$row->setCreatedAt($this->time->getDateTime()->format('Y-m-d H:i:s'));
+   try{$this->idem->insert($row);}catch(\Throwable $e){ if(!DbError::isUniqueConstraint($e)) throw $e; $again=$this->idem->findByUidKey($uid,$idemKey); if($again!==null&&!hash_equals((string)$again->getRequestHash(),$hash)) throw new ValidationException(['idempotency_key'=>'idempotency_payload_mismatch'],'idempotency_payload_mismatch'); if($again!==null){ $d=json_decode((string)($again->getResponseJson()??'{}'),true); if(is_array($d)&&$d!==[]) return array_merge($d,['replayed'=>true]); } throw new ValidationException(['idempotency_key'=>'idempotency_in_progress'],'idempotency_in_progress'); }
    try{
      $board=$this->perms->boardOrUniform404($boardId,$uid);
      $this->perms->requireBoardRole($uid,$board,'editor');
@@ -55,8 +60,24 @@ class CompanionService {
      if($column===null) throw new ValidationException(['column_id'=>'column_not_on_board']);
      $card=$this->cardSvc->create($board,$column,$uid,$title, $description);
      $resp=['card'=>$this->cardSvc->serialize($card,$board),'replayed'=>false];
-     $row->setResponseHash(hash('sha256',json_encode($resp)?:'')); $row->setResponseJson(json_encode($resp)?:'{}'); $this->idem->update($row);
+     // best-effort: the card already exists; losing the replay cache must not
+     // turn a successful create into an error the client would retry.
+     try{ $row->setResponseHash(hash('sha256',json_encode($resp)?:'')); $row->setResponseJson(json_encode($resp)?:'{}'); $this->idem->update($row); }
+     catch(\Throwable $finalize){
+       $race=DbError::isUniqueConstraint($finalize);
+       $this->logger->warning($race?'PlanCheck companion claim finalized by a twin':'PlanCheck companion claim finalize failed',['cardId'=>(int)$card->getId(),'exception'=>$finalize]);
+       // best-effort: the card exists; the replay cache is secondary.
+     }
      return $resp;
-   }catch(\Throwable $e){ try{$this->idem->delete($row);}catch(\Throwable){} throw $e; }
+   }catch(\Throwable $e){
+     // best-effort: release the claim so a retry can proceed; the original
+     // failure is rethrown below and is what the caller must see.
+     try{$this->idem->delete($row);}
+     catch(\Throwable $cleanup){
+       $this->logger->warning('PlanCheck companion claim release failed',['exception'=>$cleanup]);
+       // best-effort: the claim is only a replay cache.
+     }
+     throw $e;
+   }
  }
 }

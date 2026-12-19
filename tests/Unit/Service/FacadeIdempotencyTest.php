@@ -50,7 +50,7 @@ final class FacadeIdempotencyTest extends TestCase {
 		$session = $this->createMock(IUserSession::class);
 		$session->method('getUser')->willReturn(null);
 		$idem ??= $this->fakeIdem();
-		return new PlanCheckBoardWriteFacade($cards, $cols, $perms, $users, $session, $this->createMock(IDBConnection::class), $idem);
+		return new PlanCheckBoardWriteFacade($cards, $cols, $perms, $users, $session, $this->createMock(IDBConnection::class), $idem, $this->createMock(\Psr\Log\LoggerInterface::class));
 	}
 
 	private function fakeIdem(): MobileIdemMapper {

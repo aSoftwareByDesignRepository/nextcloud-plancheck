@@ -154,6 +154,17 @@ body,
 	--plc-notif-fg-success: var(--color-success-text, var(--color-success));
 	--plc-notif-fg-danger: var(--color-error-text, var(--color-error));
 
+	/* Label palette (FM-05): a redundant cue beside the always-present label
+	   text. Derived from NC semantic colours so dark / high-contrast themes
+	   resolve automatically instead of pinning one light-theme hex. */
+	--plc-label-red: var(--color-error-text, var(--color-error));
+	--plc-label-orange: color-mix(in srgb, var(--color-warning-text, var(--color-warning)) 68%, var(--color-error-text, var(--color-error)));
+	--plc-label-yellow: var(--color-warning-text, var(--color-warning));
+	--plc-label-green: var(--color-success-text, var(--color-success));
+	--plc-label-blue: var(--color-primary-element);
+	--plc-label-purple: color-mix(in srgb, var(--color-primary-element) 55%, var(--color-error-text, var(--color-error)));
+	--plc-label-gray: var(--color-text-maxcontrast);
+
 	--plc-shadow-sm: 0 1px 2px color-mix(in srgb, var(--color-main-text) 8%, transparent);
 	--plc-shadow-md: 0 8px 24px color-mix(in srgb, var(--color-main-text) 12%, transparent);
 	--plc-shadow-lg: 0 1rem 3rem color-mix(in srgb, var(--color-main-text) 28%, transparent);

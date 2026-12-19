@@ -45,8 +45,8 @@ $renderItems = static function (array $items) use ($l): void {
 	<?php
 };
 ?>
-<a class="skip-link plc-skip-link--nav" href="#app-navigation"><?php p($l->t('Skip to navigation')); ?></a>
 <nav id="app-navigation" class="plc-nav" role="navigation" aria-label="<?php p($appTitle); ?>">
+	<a class="skip-link plc-skip-link--nav" href="#app-navigation"><?php p($l->t('Skip to navigation')); ?></a>
 	<div class="plc-brand">
 		<span class="plc-brand__icon" aria-hidden="true">
 			<?php print_unescaped(IconCatalog::render($brandIcon, 'plc-brand__icon-svg')); ?>

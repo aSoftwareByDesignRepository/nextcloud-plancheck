@@ -15,6 +15,7 @@ use OCP\Files\IRootFolder;
 use OCP\Files\NotFoundException as FilesNotFound;
 use OCP\IConfig;
 use OCP\AppFramework\Utility\ITimeFactory;
+use Psr\Log\LoggerInterface;
 
 /**
  * Card attachments (FM-06, §12): extension AND finfo-MIME allowlists
@@ -48,6 +49,7 @@ class AttachmentService
 		private readonly IConfig $config,
 		private readonly ActivityService $activity,
 		private readonly ITimeFactory $timeFactory,
+		private readonly LoggerInterface $logger,
 	) {
 	}
 
@@ -120,8 +122,11 @@ class AttachmentService
 	{
 		try {
 			$this->resolveFile($attachment)->delete();
-		} catch (\Throwable) {
-			// File may already be gone from Files; metadata removal proceeds.
+		} catch (\Throwable $e) {
+			// best-effort: the file may already be gone from Files; the
+			// metadata removal below still proceeds, and a real failure is
+			// visible in the log for the operator.
+			$this->logger->warning('PlanCheck attachment blob delete failed', ['attachmentId' => (int)$attachment->getId(), 'exception' => $e]);
 		}
 		$attachment->setDeletedAt($this->now());
 		$this->attachmentMapper->update($attachment);
