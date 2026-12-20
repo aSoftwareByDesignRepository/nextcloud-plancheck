@@ -18,8 +18,7 @@ use OCA\PlanCheck\Service\IconCatalog;
   <span class="plc-board-toolbar__spacer"></span>
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-share-btn" hidden><?php p($l->t('Share')); ?></button>
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-board-actions-btn" hidden><?php p($l->t('Board actions')); ?></button>
-  <button type="button" class="plc-btn plc-btn--secondary" id="plc-add-column-btn"><?php p($l->t('Add column')); ?></button>
-  <button type="button" class="plc-btn plc-btn--primary" id="plc-new-board-btn"><?php p($l->t('New board')); ?></button>
+  <button type="button" class="plc-btn plc-btn--secondary" id="plc-add-column-btn" hidden><?php p($l->t('Add column')); ?></button>
  </div>
 
  <p class="plc-hint" id="plc-teacher"<?php if(!empty($_['teacherDismissed'])): ?> hidden<?php endif; ?>><?php p($l->t('Drag cards between columns — or press Enter on a card to move it.')); ?> <button type="button" id="plc-teacher-dismiss" class="plc-btn plc-btn--tertiary"><?php p($l->t('Dismiss')); ?></button></p>
@@ -29,7 +28,7 @@ use OCA\PlanCheck\Service\IconCatalog;
  <div id="plc-board-loading" aria-busy="true"><p class="plc-loading" role="status"><?php p($l->t('Loading…')); ?></p></div>
  <div id="plc-board-error" hidden></div>
 
- <div id="plc-board" class="plc-board" role="region" aria-live="polite"></div>
+ <div id="plc-board" class="plc-board" role="region" aria-labelledby="plc-board-heading"></div>
 
  <section id="plc-chain-panel" hidden>
   <div id="plc-chain-body"></div>
@@ -55,4 +54,6 @@ use OCA\PlanCheck\Service\IconCatalog;
   <template data-plc-icon="calendar"><?php print_unescaped(IconCatalog::render('calendar')); ?></template>
   <template data-plc-icon="check-circle"><?php print_unescaped(IconCatalog::render('check-circle')); ?></template>
   <template data-plc-icon="calendar-clock"><?php print_unescaped(IconCatalog::render('calendar-clock')); ?></template>
+  <template data-plc-icon="file-text"><?php print_unescaped(IconCatalog::render('file-text')); ?></template>
+  <template data-plc-icon="paperclip"><?php print_unescaped(IconCatalog::render('paperclip')); ?></template>
 </section>

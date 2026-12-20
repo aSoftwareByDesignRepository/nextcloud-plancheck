@@ -49,6 +49,8 @@ function renderPills(){
     var btn=el('button',{type:'button',class:'plc-filter',id:'plc-board-pill-'+p.id,text:p.label});
     btn.setAttribute('role','radio');
     btn.setAttribute('aria-checked',active?'true':'false');
+    /* WAI-ARIA radio group: one tab stop, arrows move selection. */
+    btn.tabIndex=active?0:-1;
     // role=radio inside the radiogroup host: aria-pressed/aria-current are
     // not allowed on radio (axe aria-allowed-attr, AC-7.3) — aria-checked
     // is the single source of truth for the active pill.
@@ -241,6 +243,23 @@ function load(){
 
 var nb=$('plc-new-board-btn'); if(nb) nb.addEventListener('click',openNewBoard);
 var cf=$('plc-create-first-board'); if(cf) cf.addEventListener('click',openNewBoard);
+/* Radio-group keyboard contract: arrows move selection, Home/End jump. */
+var boardPills=$('plc-board-pills');
+if(boardPills) boardPills.addEventListener('keydown',function(ev){
+  var radios=Array.prototype.slice.call(boardPills.querySelectorAll('[role="radio"]'));
+  var i=radios.indexOf(document.activeElement);
+  if(i<0) return;
+  var next=null;
+  if(ev.key==='ArrowRight'||ev.key==='ArrowDown') next=radios[(i+1)%radios.length];
+  else if(ev.key==='ArrowLeft'||ev.key==='ArrowUp') next=radios[(i-1+radios.length)%radios.length];
+  else if(ev.key==='Home') next=radios[0];
+  else if(ev.key==='End') next=radios[radios.length-1];
+  if(!next) return;
+  ev.preventDefault();
+  next.click();
+  var again=$('plc-board-pill-'+currentFilter);
+  if(again) again.focus();
+});
 
 load();
 })();

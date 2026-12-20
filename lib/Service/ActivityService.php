@@ -66,24 +66,32 @@ class ActivityService
 	}
 
 	/**
-	 * Retention (spec §23): delete plain activity older than $before,
-	 * EXCEPT rows referenced by plc_chain — chain integrity requires the
-	 * full history, those rows are never pruned. $chainedActivityIds is
-	 * the caller's set of activity ids present in the chain.
-	 *
-	 * @param array<int,true> $chainedActivityIds
+	 * Retention purge in bounded pages: scans old activity once by id,
+	 * never preloading the whole chain into memory, and always finishes
+	 * the backlog instead of stopping at one page. Chain-referenced rows
+	 * are skipped (chain integrity needs the full history).
 	 */
-	public function purgeOlderThan(string $before, array $chainedActivityIds = []): int
+	public function purgeOlderThan(string $before): int
 	{
 		$purged = 0;
-		foreach ($this->activityMapper->findOlderThan($before) as $activity) {
-			$id = (int)$activity->getId();
-			if (isset($chainedActivityIds[$id])) {
-				continue;
+		$afterId = 0;
+		do {
+			$batch = $this->activityMapper->findOlderThanAfter($before, $afterId, 500);
+			if ($batch === []) {
+				break;
 			}
-			$this->activityMapper->deleteById($id);
-			$purged++;
-		}
+			$ids = array_map(static fn (Activity $a): int => (int)$a->getId(), $batch);
+			$chained = $this->chainService->activityIdsAmong($ids);
+			foreach ($batch as $activity) {
+				$id = (int)$activity->getId();
+				$afterId = $id;
+				if (isset($chained[$id])) {
+					continue;
+				}
+				$this->activityMapper->deleteById($id);
+				$purged++;
+			}
+		} while (count($batch) === 500);
 		return $purged;
 	}
 

@@ -39,14 +39,20 @@ class FakeEl {
     this.disabled = false;
     this.open = false;
     this._handlers = {};
+    this.classList = {
+      add: (c) => { const s = new Set(this.className.split(/\s+/).filter(Boolean)); s.add(c); this.className = [...s].join(' '); },
+      remove: (c) => { this.className = this.className.split(/\s+/).filter((x) => x && x !== c).join(' '); },
+      contains: (c) => this.className.split(/\s+/).includes(c),
+    };
   }
+  getBoundingClientRect() { return this._rect || { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
   setAttribute(k, v) { this.attributes[k] = String(v); }
   getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; }
   removeAttribute(k) { delete this.attributes[k]; }
-  appendChild(c) { if (c && c.tagName !== undefined) c.parentNode = this; this.children.push(c); return c; }
+  appendChild(c) { if (c && c.tagName !== undefined) c.parentNode = this; this.children.push(c); if (this.tagName === 'SELECT' && c && c.tagName === 'OPTION' && c.getAttribute && c.getAttribute('selected') !== null) this.value = c.getAttribute('value'); return c; }
   addEventListener(type, fn) { (this._handlers[type] = this._handlers[type] || []).push(fn); }
   removeEventListener() {}
-  fire(type, ev) { (this._handlers[type] || []).forEach((fn) => fn(ev || { preventDefault() {}, target: this })); }
+  fire(type, ev) { (this._handlers[type] || []).forEach((fn) => fn(ev || { preventDefault() {}, stopPropagation() {}, target: this })); }
   scrollIntoView() {}
   focus() {}
   set innerHTML(v) { this.children = []; this._text = ''; }
@@ -71,6 +77,22 @@ class FakeEl {
       }
     })(this);
     return hit;
+  }
+  querySelectorAll(sel) {
+    const out = [];
+    const match = (n) => {
+      if (sel.startsWith('.')) return (n.className || '').split(/\s+/).includes(sel.slice(1));
+      if (sel.startsWith('#')) return n.id === sel.slice(1);
+      return n.tagName === sel.toUpperCase();
+    };
+    (function walk(n) {
+      if (!n || !n.children) return;
+      for (const c of n.children) {
+        if (match(c)) out.push(c);
+        walk(c);
+      }
+    })(this);
+    return out;
   }
 }
 
@@ -117,15 +139,18 @@ const IDS = [
 const boardFixture = {
   board: { id: 5, title: 'B', role: 'owner' },
   columns: [{ id: 7, title: 'Col', cards: [
-    { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: ['alice'], labelIds: [1], checklist: { done: 0, total: 1 } },
-  ], wipCount: 1 }],
+    { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: ['alice'], labelIds: [1], checklist: { done: 0, total: 1 }, dueAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10) + ' 00:00:00', descriptionMd: 'hello **md**', attachmentCount: 2 },
+    { id: 43, columnId: 7, title: 'Card B', revision: 1, position: 2048, assignees: [], labelIds: [], checklist: { done: 0, total: 0 } },
+  ], wipCount: 2 }],
   shares: [],
 };
+let boardRole = 'owner';
 const cardFixture = {
   card: {
     id: 42, boardId: 5, columnId: 7, title: 'Card A', revision: 3,
     descriptionMd: 'hello **md**', descriptionHtml: '<p>hello <strong>md</strong></p>',
-    dueAt: '2026-12-20 00:00:00', startAt: null, estMinutes: 30, colorKey: null,
+    dueAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10) + ' 00:00:00', startAt: null, estMinutes: 30, colorKey: null,
+    attachmentCount: 2,
     bookedMinutes: 0, assignees: ['alice'], labelIds: [1],
     checkitems: [{ id: 9, title: 'Do thing', isDone: false, position: 1024 }],
     comments: [{ authorUid: 'bob', body: 'hi' }],
@@ -138,7 +163,15 @@ async function boot(apiCalls, dialogs, pickerState) {
   IDS.forEach((id) => { const e = new FakeEl('div'); e.id = id; byId[id] = e; });
   const documentStub = {
     getElementById: (id) => byId[id] || null,
-    querySelector: (sel) => (sel.startsWith('#') ? byId[sel.slice(1)] || null : null),
+    querySelector: (sel) => {
+      if (!sel.startsWith('#')) return null;
+      const id = sel.slice(1);
+      if (byId[id]) return byId[id];
+      let hit = null;
+      if (byId['plc-board']) walkAll(byId['plc-board'], (n) => { if (!hit && n.id === id) hit = n; });
+      dialogs.forEach((d) => walkAll(d.api.body, (n) => { if (!hit && n.id === id) hit = n; }));
+      return hit;
+    },
     createElement: (tag) => new FakeEl(tag),
     createTextNode: (txt) => ({ textContent: String(txt) }),
     addEventListener() {},
@@ -149,10 +182,13 @@ async function boot(apiCalls, dialogs, pickerState) {
     apiCalls.push({ path, opts });
     const m = (opts && opts.method) || 'GET';
     if (path === '/boards/5/labels') return Promise.resolve({ labels: [{ id: 1, title: 'Bug', colorKey: 'red' }] });
+    if (path === '/boards/5/cards' && m === 'POST') return Promise.resolve({ card: { id: 44, columnId: opts.json.columnId, title: opts.json.title, revision: 1 } });
     if (path === '/boards/5/activity?limit=50') return Promise.resolve({ activity: [] });
     if (path === '/boards/5/guest-tokens') return Promise.resolve({ licensed: false });
-    if (path === '/boards/5' && m === 'GET') return Promise.resolve(boardFixture);
-    if (path === '/cards/42' && m === 'GET') return Promise.resolve(cardFixture);
+    if (path === '/boards/5' && m === 'GET') return Promise.resolve(Object.assign({}, boardFixture, { board: Object.assign({}, boardFixture.board, { role: boardRole }) }));
+    if (path === '/cards/42' && m === 'GET') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { role: boardRole }) });
+    if (path === '/cards/42' && m === 'DELETE') return Promise.resolve({ archived: true });
+    if (path === '/cards/42/restore' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'PATCH') {
       const upd = Object.assign({}, cardFixture.card, opts.json || {}, { revision: (opts.json && opts.json.expectedRevision ? opts.json.expectedRevision : 3) + 1 });
       return Promise.resolve({ card: upd });
@@ -191,7 +227,7 @@ async function boot(apiCalls, dialogs, pickerState) {
       dialogs.push({ cfg, api: api2 });
       return api2;
     },
-    confirmDialog: () => Promise.resolve(false),
+    confirmDialog: () => Promise.resolve(true),
     inputDialog: () => Promise.resolve(null),
     toast() {},
     busyGuard: () => ({ tryStart: () => true, end() {} }),
@@ -243,6 +279,33 @@ async function main() {
   // board rendered with our card
   const cardNode = findByAttr(byId['plc-board'], 'data-card-id', '42');
   assert(cardNode !== null, 'card rendered on board');
+
+  // --- Card face: at-a-glance badges (Trello/Deck table stakes)
+  assert(findByAttr(byId['plc-board'], 'data-badge', 'attachments') !== null, 'attachment count badge rendered');
+  assert(findByAttr(byId['plc-board'], 'data-badge', 'description') !== null, 'description indicator rendered');
+  let dueText = null;
+  walkAll(byId['plc-board'], (n) => { if (!dueText && n.textContent === 'Due tomorrow') dueText = n; });
+  assert(dueText !== null, 'due badge uses human urgency text (Due tomorrow)');
+
+  // --- Inline quick-add (Trello pattern): Enter adds, composer stays open
+  const addBtn = findByText(byId['plc-board'], 'Add card');
+  assert(addBtn !== null, 'Add card trigger rendered');
+  addBtn.fire('click');
+  const qi = byId['plc-board'].querySelector('#plc-quick-add-input');
+  assert(qi !== null, 'inline composer input rendered (no modal)');
+  assert(dialogs.length === 0, 'inline composer opens no dialog, got ' + dialogs.length);
+  const composerAdd = findByText(byId['plc-board'], 'Add card');
+  assert(composerAdd !== null && composerAdd.disabled === true, 'composer Add starts disabled');
+  qi.value = 'New thing';
+  qi.fire('input');
+  assert(composerAdd.disabled === false, 'composer Add enables with text');
+  const callsBeforeQa = apiCalls.length;
+  qi.fire('keydown', { key: 'Enter', preventDefault() {}, stopPropagation() {} });
+  await flush();
+  const qaCall = apiCalls.slice(callsBeforeQa).filter((c) => c.path === '/boards/5/cards' && c.opts && c.opts.method === 'POST')[0];
+  assert(qaCall !== undefined && qaCall.opts.json.title === 'New thing' && qaCall.opts.json.columnId === 7, 'quick-add POSTs the card, got ' + JSON.stringify(qaCall && qaCall.opts.json));
+  const qi2 = byId['plc-board'].querySelector('#plc-quick-add-input');
+  assert(qi2 !== null && qi2.value === '', 'composer stays open and clears for the next card');
 
   // open the card → exactly one dialog
   cardNode.fire('click');
@@ -362,6 +425,69 @@ async function main() {
   cardNode.fire('click');
   await flush();
   assert(dialogs.length === 3, 'after close, next open creates a new dialog, got ' + dialogs.length);
+
+  // --- Move dialog: a bare confirm must not silently reorder the card.
+  // Card A is first in its column, so "At start" (before Card B) is its
+  // current place and must be preselected.
+  const moveBtn = findByText(byId['plc-board'], 'Move');
+  assert(moveBtn !== null, 'Move button rendered on the card');
+  moveBtn.fire('click');
+  await flush();
+  const moveCfg = dialogs[dialogs.length - 1].cfg;
+  const posSel = (function find(root) { let hit = null; walkAll(root, (n) => { if (!hit && n.id === 'plc-move-position') hit = n; }); return hit; })(moveCfg.body);
+  assert(posSel !== null, 'move dialog renders the position select');
+  assert(posSel && posSel.value === 'before:43', 'move dialog preselects the card\'s current place (At start), got ' + JSON.stringify(posSel && posSel.value));
+  dialogs[dialogs.length - 1].api.close();
+
+  // --- Drop above the first card must insert BEFORE it, not append.
+  const colNode = findByAttr(byId['plc-board'], 'data-column-id', '7');
+  assert(colNode !== null, 'column node rendered');
+  const cardNodes = [];
+  walkAll(colNode, (n) => { if (n.getAttribute && n.getAttribute('data-card-id') && n.tagName === 'ARTICLE') cardNodes.push(n); });
+  assert(cardNodes.length === 2, 'two card nodes in the column, got ' + cardNodes.length);
+  if (cardNodes.length === 2) {
+    cardNodes[0]._rect = { top: 100, height: 50, left: 0, right: 100, bottom: 150 };
+    cardNodes[1]._rect = { top: 200, height: 50, left: 0, right: 100, bottom: 250 };
+    const callsBeforeDrop = apiCalls.length;
+    colNode.fire('drop', {
+      preventDefault() {},
+      clientY: 110,
+      dataTransfer: { getData: () => '43' },
+    });
+    await flush();
+    const dropCall = apiCalls.slice(callsBeforeDrop).filter((c) => c.path === '/cards/43/move')[0];
+    assert(dropCall !== undefined, 'drop fired a move for the dragged card');
+    assert(dropCall && dropCall.opts.json.beforeCardId === 42, 'drop at top sends beforeCardId=42, got ' + JSON.stringify(dropCall && dropCall.opts.json));
+    assert(dropCall && dropCall.opts.json.afterCardId === null, 'drop at top sends no afterCardId');
+  }
+
+  // --- Archive is reversible in place (no dead end).
+  const cardApi3 = dialogs[2].api;
+  const archiveBtn = findByText(cardApi3.body, 'Archive card');
+  assert(archiveBtn !== null, 'Archive card action rendered for editor');
+  archiveBtn.fire('click');
+  await flush();
+  const archiveCall = apiCalls.filter((c) => c.path === '/cards/42' && c.opts && c.opts.method === 'DELETE')[0];
+  assert(archiveCall !== undefined, 'archive DELETE fired');
+  const restoreBtn = findByText(cardApi3.body, 'Restore card');
+  assert(restoreBtn !== null, 'archived card dialog offers Restore');
+  const callsBeforeRestore = apiCalls.length;
+  if (restoreBtn) restoreBtn.fire('click');
+  await flush();
+  const restoreCall = apiCalls.slice(callsBeforeRestore).filter((c) => c.path === '/cards/42/restore' && c.opts && c.opts.method === 'POST')[0];
+  assert(restoreCall !== undefined, 'restore POST fired from the archived state');
+
+  // --- Role-gated chrome: a viewer gets no Add column and no edit chrome.
+  boardRole = 'viewer';
+  const viewerDialogs = [];
+  const viewerById = await boot([], viewerDialogs, { selected: [], cfg: null });
+  assert(viewerById['plc-add-column-btn'].hidden === true, 'viewer does not see Add column (server requires manager)');
+  const viewerCard = findByAttr(viewerById['plc-board'], 'data-card-id', '42');
+  viewerCard.fire('click');
+  await flush();
+  const viewerBody = viewerDialogs[0].api.body;
+  assert(findByText(viewerBody, 'Edit card') === null, 'viewer card dialog hides Edit card');
+  assert(findByText(viewerBody, 'Move card') === null, 'viewer card dialog hides Move card');
 
   if (failures === 0) process.stdout.write('board-card-dialog.test.cjs: ALL PASS\n');
   process.exit(failures ? 1 : 0);

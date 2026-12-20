@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\PlanCheck\Service;
 
+use OCA\PlanCheck\Db\AttachmentMapper;
 use OCA\PlanCheck\Db\Board;
 use OCA\PlanCheck\Db\Card;
 use OCA\PlanCheck\Db\CardAssignee;
@@ -44,6 +45,7 @@ class CardService
 		private readonly ColumnService $columns,
 		private readonly ActivityService $activity,
 		private readonly TimeBookingMapper $bookingMapper,
+		private readonly AttachmentMapper $attachmentMapper,
 		private readonly NotificationService $notifications,
 		private readonly IUserManager $userManager,
 		private readonly ITimeFactory $timeFactory,
@@ -535,6 +537,7 @@ class CardService
 			$labelIds[(int)$l->getCardId()][] = (int)$l->getLabelId();
 		}
 		$booked = $this->bookingMapper->sumsByCardIds($ids);
+		$attachmentCounts = $this->attachmentMapper->countsByCardIds($ids);
 		$doneMap = [];
 		if ($board !== null) {
 			try {
@@ -570,6 +573,7 @@ class CardService
 				) ?: new \stdClass(),
 				'labelIds' => $labelIds[$cardId] ?? [],
 				'bookedMinutes' => (int)($booked[$cardId] ?? 0),
+				'attachmentCount' => (int)($attachmentCounts[$cardId] ?? 0),
 				'createdBy' => (string)$card->getCreatedBy(),
 				'createdAt' => $card->getCreatedAt(),
 				'updatedAt' => $card->getUpdatedAt(),

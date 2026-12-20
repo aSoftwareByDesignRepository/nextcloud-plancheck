@@ -1,5 +1,5 @@
 (function(){'use strict'; if(!window.PLC) return; var t=PLC.t, api=PLC.api, el=PLC.el;
-var boardId=null, boardData=null, labels=[], moveCard=null, shown={}, filterLabels=[], filterAssignees=[], deleteColumn=null, labelsPromise=null;
+var boardId=null, boardData=null, labels=[], moveCard=null, shown={}, filterLabels=[], filterAssignees=[], deleteColumn=null, labelsPromise=null, quickAddColumn=null;
 var mobileMq=window.matchMedia('(max-width: 768px)'), mobileColumn=0, guestPlainToken=null;
 function qs(s){return document.querySelector(s);}
 function boardFromUrl(){ var m=location.pathname.match(/boards\/(\d+)/); return m?parseInt(m[1],10):null; }
@@ -73,6 +73,7 @@ function render(){
    var manage=['owner','manager'].indexOf(boardData.board.role)>=0;
    var sb=qs('#plc-share-btn'); if(sb) sb.hidden=!manage;
    var ab=qs('#plc-board-actions-btn'); if(ab) ab.hidden=!manage;
+   var ac=qs('#plc-add-column-btn'); if(ac) ac.hidden=!manage;
    openHashCard();
  }).catch(function(e){
    window.clearTimeout(timer);
@@ -86,6 +87,23 @@ function render(){
 function ensureLabels(){ if(labelsPromise) return; labelsPromise=api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; drawFilters(); drawBoard(); }).catch(function(){ labels=[]; }); }
 function badgeIcon(name){ var tpl=document.querySelector('template[data-plc-icon="'+name+'"]'); if(!tpl||!tpl.content) return null; return tpl.content.cloneNode(true); }
 function badgeWithIcon(icon,cls,text){ var b=el('span',{class:cls}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); b.appendChild(document.createTextNode(text)); return b; }
+/* Icon + screen-reader label + optional visible count. The sr label comes
+   first so the badge reads "Attachments 2", never a bare "2". */
+function iconBadge(icon,cls,visible,srLabel,dataBadge){ var b=el('span',{class:cls}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); if(srLabel) b.appendChild(el('span',{class:'plc-sr-only',text:srLabel})); if(visible) b.appendChild(document.createTextNode(visible)); if(dataBadge) b.setAttribute('data-badge',dataBadge); return b; }
+/* Due urgency reads like a person would say it (Trello's yellow/red cue),
+   while the exact date stays in the tooltip and the detail meta row. */
+function dueState(iso){
+ var dateStr=String(iso||'').slice(0,10);
+ var d=new Date(dateStr+'T00:00:00');
+ if(isNaN(d.getTime())) return {cls:'plc-badge--neutral',text:t('Due')+' '+dateStr};
+ var n=new Date(), today=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+ var diff=Math.round((d-today)/86400000);
+ if(diff<0) return {cls:'plc-badge--danger',text:t('Overdue')};
+ if(diff===0) return {cls:'plc-badge--warn',text:t('Due today')};
+ if(diff===1) return {cls:'plc-badge--warn',text:t('Due tomorrow')};
+ if(diff<=7) return {cls:'plc-badge--warn',text:t('Due soon')};
+ return {cls:'plc-badge--neutral',text:t('Due')+' '+dateStr};
+}
 function avatarInitials(u){ var s=String(u||'').replace(/^[^a-zA-Z0-9]+/,''); return (s.slice(0,2)||'?').toUpperCase(); }
 /* Principle 26: person fields render display names; uid stays the data key. */
 function assigneeName(c,u){ return (c&&c.assigneeNames&&c.assigneeNames[u])||u; }
@@ -132,11 +150,14 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
    var visible=col.cards.filter(cardVisible);
    var lim=shown[col.id]||50; visible.slice(0,lim).forEach(function(c){ list.appendChild(cardEl(c,col,canEdit)); }); if(visible.length>lim) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Show more')+' ('+(visible.length-lim)+')',onclick:function(){ shown[col.id]=lim+50; drawBoard(); }}));
    if(!visible.length) list.appendChild(el('p',{class:'plc-column__empty',text:t('No cards yet')}));
-   if(canEdit) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-add-card',text:t('Add card'),onclick:function(){ newCard(col.id); }}));
+   if(canEdit){
+     if(quickAddColumn===col.id) list.appendChild(quickAddComposer(col));
+     else list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-add-card',text:t('Add card'),onclick:function(){ quickAddColumn=col.id; drawBoard(); var qi=qs('#plc-quick-add-input'); if(qi) qi.focus(); }}));
+   }
    colEl.appendChild(list);
    colEl.addEventListener('dragover',function(ev){ if(ev.dataTransfer) ev.dataTransfer.dropEffect='move'; ev.preventDefault(); colEl.classList.add('plc-column--dragover'); });
    colEl.addEventListener('dragleave',function(ev){ if(ev.relatedTarget&&colEl.contains(ev.relatedTarget)) return; colEl.classList.remove('plc-column--dragover'); });
-   colEl.addEventListener('drop',function(ev){ ev.preventDefault(); colEl.classList.remove('plc-column--dragover'); var cid=ev.dataTransfer.getData('text/plain'); if(!cid) return; var after=null; var cards=Array.prototype.slice.call(list.querySelectorAll('.plc-card')); var idx=cards.length; var y=ev.clientY; for(var i=0;i<cards.length;i++){ var r=cards[i].getBoundingClientRect(); if(y<r.top+r.height/2){idx=i;break;} } if(idx>0){ var prev=cards[idx-1]; after=parseInt(prev.getAttribute('data-card-id'),10);} var cardObj=findCard(parseInt(cid,10)); doMove(cardObj,col.id,after,null); });
+   colEl.addEventListener('drop',function(ev){ ev.preventDefault(); colEl.classList.remove('plc-column--dragover'); var cid=ev.dataTransfer.getData('text/plain'); if(!cid) return; var after=null,before=null; var cards=Array.prototype.slice.call(list.querySelectorAll('.plc-card')); var idx=cards.length; var y=ev.clientY; for(var i=0;i<cards.length;i++){ var r=cards[i].getBoundingClientRect(); if(y<r.top+r.height/2){idx=i;break;} } if(idx>0){ var prev=cards[idx-1]; after=parseInt(prev.getAttribute('data-card-id'),10); } else if(cards.length){ /* dropping above the first card: the server appends when no hint is sent, so say "before first" explicitly */ before=parseInt(cards[0].getAttribute('data-card-id'),10); } var cardObj=findCard(parseInt(cid,10)); doMove(cardObj,col.id,after,before); });
    if(mobileMq.matches&&colIdx!==mobileColumn) colEl.hidden=true;
    boardEl.appendChild(colEl);
  });
@@ -157,16 +178,18 @@ function cardEl(c,col,canEdit){ var node=el('article',{class:'plc-card plc-kanba
  node.appendChild(el('h4',{text:c.title}));
  var badges=el('div',{class:'plc-badge-row'},[]);
  if(c.checklist&&c.checklist.total) badges.appendChild(badgeWithIcon('check-circle','plc-badge plc-badge--neutral',c.checklist.done+'/'+c.checklist.total));
- if(c.dueAt) badges.appendChild(badgeWithIcon('calendar','plc-badge '+(c.dueAt<new Date().toISOString().slice(0,19)?'plc-badge--danger':'plc-badge--neutral'),t('Due')+' '+c.dueAt.slice(0,10)));
+ if(c.dueAt){ var ds=dueState(c.dueAt); var dueBadge=badgeWithIcon('calendar','plc-badge '+ds.cls,ds.text); dueBadge.setAttribute('title',String(c.dueAt).slice(0,10)); badges.appendChild(dueBadge); }
  if(c.bookedMinutes) badges.appendChild(badgeWithIcon('calendar-clock','plc-badge plc-badge--success',c.bookedMinutes+' min'));
+ if(c.attachmentCount) badges.appendChild(iconBadge('paperclip','plc-badge plc-badge--neutral',String(c.attachmentCount),t('Attachments'),'attachments'));
+ if(c.descriptionMd) badges.appendChild(iconBadge('file-text','plc-badge plc-badge--neutral','',t('Has description'),'description'));
  (c.assignees||[]).forEach(function(u){ var an=assigneeName(c,u); badges.appendChild(el('span',{class:'plc-avatar',title:an,'aria-hidden':'true',text:avatarInitials(an)})); });
  (c.labelIds||[]).forEach(function(id){ var lab=labels.filter(function(x){return x.id===id;})[0]; if(lab){ var lb=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb.appendChild(document.createTextNode(lab.title)); badges.appendChild(lb); } });
  node.appendChild(badges);
  if(canEdit){ var menu=el('div',{class:'plc-card__actions'},[]); menu.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Move'),onclick:function(ev){ ev.stopPropagation(); openMove(c); }})); menu.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Open'),onclick:function(ev){ev.stopPropagation(); openCard(c);}})); node.appendChild(menu); }
  return node; }
-function openMove(card){ moveCard=card; var colSel=el('select',{id:'plc-move-column',name:'columnId','aria-label':t('Column')}); (boardData.columns||[]).forEach(function(col){ colSel.appendChild(el('option',{value:String(col.id),text:col.title,selected:col.id===card.columnId})); }); var posSel=el('select',{id:'plc-move-position',name:'position','aria-label':t('Position')}); var body=el('div',{class:'plc-form'},[el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-column',text:t('Column')}),colSel]),el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-position',text:t('Position')}),posSel])]); PLC.openDialog({title:t('Move card'),body:body,submitLabel:t('Move'),onSubmit:function(fd){ var colId=parseInt(fd.get('columnId'),10); var v=String(fd.get('position')||''); var after=v&&v.indexOf('before:')!==0?parseInt(v,10):null; var before=v&&v.indexOf('before:')===0?parseInt(v.slice(7),10):null; doMove(moveCard,colId,after,before); }}); fillPositions(); }
-function fillPositions(){ var colId=parseInt(qs('#plc-move-column').value,10); var pos=qs('#plc-move-position'); pos.innerHTML=''; var col=(boardData.columns||[]).filter(function(c){return c.id===colId;})[0]; if(!col) return; col.cards.forEach(function(c,i){ if(moveCard&&c.id===moveCard.id) return; pos.appendChild(el('option',{value:String(c.id),text:t('After')+': '+c.title})); }); pos.appendChild(el('option',{value:'',text:t('At end')})); var first=col.cards.filter(function(c){return !moveCard||c.id!==moveCard.id;})[0]; if(first) pos.appendChild(el('option',{value:'before:'+first.id,text:t('At start')})); }
-document.addEventListener('change',function(ev){ if(ev.target&&ev.target.id==='plc-move-column') fillPositions(); });
+function openMove(card){ moveCard=card; var colSel=el('select',{id:'plc-move-column',name:'columnId','aria-label':t('Column')}); (boardData.columns||[]).forEach(function(col){ colSel.appendChild(el('option',{value:String(col.id),text:col.title,selected:col.id===card.columnId})); }); var posSel=el('select',{id:'plc-move-position',name:'position','aria-label':t('Position')}); var body=el('div',{class:'plc-form'},[el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-column',text:t('Column')}),colSel]),el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-position',text:t('Position')}),posSel])]); PLC.openDialog({title:t('Move card'),body:body,submitLabel:t('Move'),onSubmit:function(fd){ var colId=parseInt(fd.get('columnId'),10); var v=String(fd.get('position')||''); var after=v&&v.indexOf('before:')!==0?parseInt(v,10):null; var before=v&&v.indexOf('before:')===0?parseInt(v.slice(7),10):null; doMove(moveCard,colId,after,before); }}); fillPositions(true); }
+function fillPositions(preferCurrent){ var colId=parseInt(qs('#plc-move-column').value,10); var pos=qs('#plc-move-position'); pos.innerHTML=''; var col=(boardData.columns||[]).filter(function(c){return c.id===colId;})[0]; if(!col) return; var siblings=col.cards.filter(function(c){ return !moveCard||c.id!==moveCard.id; }); siblings.forEach(function(c){ pos.appendChild(el('option',{value:String(c.id),text:t('After')+': '+c.title})); }); pos.appendChild(el('option',{value:'',text:t('At end')})); if(siblings.length) pos.appendChild(el('option',{value:'before:'+siblings[0].id,text:t('At start')})); /* Default = where the card already is; a bare "Move" must never silently reorder it. */ var want=''; if(preferCurrent&&moveCard&&colId===moveCard.columnId){ var idx=col.cards.map(function(c){return c.id;}).indexOf(moveCard.id); if(idx===0&&siblings.length) want='before:'+siblings[0].id; else if(idx>0&&idx<col.cards.length-1) want=String(col.cards[idx-1].id); } pos.value=want; }
+document.addEventListener('change',function(ev){ if(ev.target&&ev.target.id==='plc-move-column') fillPositions(false); });
 function openColumnDelete(col){
  deleteColumn=col;
  var others=(boardData.columns||[]).filter(function(c2){ return c2.id!==col.id; });
@@ -185,7 +208,31 @@ function openColumnDelete(col){
 }
 function doMove(card,colId,after,before){ if(!card) return; api('/cards/'+card.id+'/move',{method:'POST',json:{columnId:colId,afterCardId:after,beforeCardId:before,expectedRevision:card.revision}}).then(function(d){ announce(t('Moved')+' "'+card.title+'"'); if(d.wipExceeded) announce(t('WIP limit exceeded')); render(); }).catch(function(e){ if(e.status===409){ announce(t('This card was changed. Showing latest.')); render(); } else PLC.handleError(e); }); }
 function promptText(label){ return PLC.inputDialog(label,label,{submitLabel:t('Create')}); }
-function newCard(colId){ promptText(t('Card title')).then(function(title){ if(!title) return; return api('/boards/'+boardId+'/cards',{method:'POST',json:{columnId:colId,title:title}}); }).then(function(){ if(boardId) render(); }).catch(PLC.handleError); }
+/* Inline capture, Trello-style: Enter adds and keeps the composer open for
+   the next card, Escape returns focus to the Add-card trigger. A modal for
+   one required field was pure friction. */
+function quickAddComposer(col){
+ var input=el('input',{type:'text',id:'plc-quick-add-input',class:'plc-input',maxlength:'500',autocomplete:'off','aria-label':t('Card title'),placeholder:t('Card title')});
+ var add=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Add card')}); add.disabled=true;
+ var cancel=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Cancel')});
+ function closeComposer(){ quickAddColumn=null; drawBoard(); var trigger=qs('.plc-column[data-column-id="'+col.id+'"] .plc-add-card'); if(trigger) trigger.focus(); }
+ function submit(){
+  var title=input.value.trim(); if(!title) return;
+  add.disabled=true;
+  api('/boards/'+boardId+'/cards',{method:'POST',json:{columnId:col.id,title:title}}).then(function(){
+   announce(t('Card added'));
+   return render().then(function(){ var qi=qs('#plc-quick-add-input'); if(qi) qi.focus(); });
+  }).catch(function(e){ add.disabled=false; PLC.handleError(e); });
+ }
+ input.addEventListener('input',function(){ add.disabled=!input.value.trim(); });
+ input.addEventListener('keydown',function(ev){
+  if(ev.key==='Enter'){ ev.preventDefault(); submit(); }
+  else if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); closeComposer(); }
+ });
+ add.addEventListener('click',submit);
+ cancel.addEventListener('click',closeComposer);
+ return el('div',{class:'plc-quick-add'},[input,el('div',{class:'plc-quick-add__actions'},[cancel,add])]);
+}
 var cardDlg=null; // {api:{dialog,body,close}, card:object} — one card dialog at a time.
 function openCard(card){ refreshCard(card.id); }
 /* Deep links (#card-<id>) are emitted by the timeline, unified search and
@@ -244,7 +291,7 @@ function fillCardDialog(api2,c){
  var metaRows=[];
  function metaRow(label,node){ metaRows.push(el('div',{class:'plc-card-detail__meta-row'},[el('dt',{class:'plc-card-detail__meta-label',text:label}),node])); }
  var today=new Date().toISOString().slice(0,10);
- if(c.dueAt){ var dueDate=String(c.dueAt).slice(0,10); var overdue=dueDate<today; var dueNode=el('dd',{class:'plc-card-detail__meta-value'+(overdue?' plc-card-detail__meta-value--overdue':'')},[]); dueNode.appendChild(document.createTextNode(dueDate)); if(overdue) dueNode.appendChild(el('span',{class:'plc-badge plc-badge--danger',text:t('Overdue')})); metaRow(t('Due'),dueNode); }
+ if(c.dueAt){ var ds2=dueState(c.dueAt); var overdue2=ds2.cls==='plc-badge--danger'; var dueNode=el('dd',{class:'plc-card-detail__meta-value'+(overdue2?' plc-card-detail__meta-value--overdue':'')},[]); dueNode.appendChild(document.createTextNode(String(c.dueAt).slice(0,10))); if(ds2.text!==(t('Due')+' '+String(c.dueAt).slice(0,10))) dueNode.appendChild(el('span',{class:'plc-badge '+ds2.cls,text:ds2.text})); metaRow(t('Due'),dueNode); }
  if(c.startAt) metaRow(t('Start'),el('dd',{class:'plc-card-detail__meta-value',text:String(c.startAt).slice(0,10)}));
  if(c.estMinutes!=null) metaRow(t('Estimate'),el('dd',{class:'plc-card-detail__meta-value',text:c.estMinutes+' '+t('Minutes')}));
  if(c.bookedMinutes) metaRow(t('Booked'),el('dd',{class:'plc-card-detail__meta-value',text:c.bookedMinutes+' '+t('Minutes')}));
@@ -252,6 +299,8 @@ function fillCardDialog(api2,c){
  var labObjs=(c.labelIds||[]).map(function(id){ return labels.filter(function(x){return x.id===id;})[0]||null; }).filter(function(x){return x!==null;});
  if(labObjs.length){ var lWrap=el('dd',{class:'plc-card-detail__meta-value'},[]); labObjs.forEach(function(lab){ var lb2=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb2.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb2.appendChild(document.createTextNode(lab.title)); lWrap.appendChild(lb2); }); metaRow(t('Labels'),lWrap); }
  if(metaRows.length) root.appendChild(el('dl',{class:'plc-card-detail__meta'},metaRows));
+ /* Moving lives here too: the detail dialog is where a member already is when they decide the card belongs elsewhere. Close it first so the move dialog is not stacked under a stale card view. */
+ if(canEdit) root.appendChild(el('div',{class:'plc-card-detail__actions-row'},[el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Move card'),onclick:function(){ if(cardDlg&&cardDlg.api) cardDlg.api.close(); openMove(c); }})]));
  /* Description — Edit card owns the section head (one CTA per action),
     not a loose button between description and checklist. */
  var editBtn=canEdit?el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }}):null;
@@ -393,7 +442,22 @@ function fillCardDialog(api2,c){
   lsec.appendChild(el('div',{class:'plc-card-detail__booktime-slot'},[]));
   /* Destructive last, visually separated — never inline with the
      everyday Book/Escalate actions. */
-  var del=el('button',{type:'button',class:'plc-btn plc-btn--danger',text:t('Archive card'),onclick:function(){ confirmDialog(t('Archive this card?'),function(){ api('/cards/'+c.id,{method:'DELETE',json:{expectedRevision:c.revision}}).then(render).catch(PLC.handleError); }); }});
+ /* Archiving is reversible in place: the detail dialog turns into an
+    archived state with a Restore action, so an accidental archive is one
+    click back instead of a dead end. */
+ function showArchivedState(){
+  host.innerHTML='';
+  var wrap=el('div',{class:'plc-card-detail'},[]);
+  wrap.appendChild(el('p',{class:'plc-hint',text:t('This card is archived. Restore it to keep working on it.')}));
+  var undo=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Restore card')});
+  undo.addEventListener('click',function(){ undo.disabled=true; api('/cards/'+c.id+'/restore',{method:'POST'}).then(function(){ announce(t('Card restored')); render(); refreshCard(c.id); }).catch(function(e){ undo.disabled=false; PLC.handleError(e); }); });
+  wrap.appendChild(undo);
+  host.appendChild(wrap);
+  /* Replacing the body dropped focus to <body>; Escape only works from
+     inside the dialog, so land on the one action that matters here. */
+  undo.focus();
+ }
+  var del=el('button',{type:'button',class:'plc-btn plc-btn--danger',text:t('Archive card'),onclick:function(){ confirmDialog(t('Archive this card?'),function(){ api('/cards/'+c.id,{method:'DELETE',json:{expectedRevision:c.revision}}).then(function(){ announce(t('Card archived')); render(); showArchivedState(); }).catch(PLC.handleError); }); }});
   root.appendChild(el('section',{class:'plc-card-detail__section plc-card-detail__danger'},[
    el('p',{class:'plc-hint plc-card-detail__empty',text:t('Archiving removes this card from the board.')}),del
   ]));
@@ -465,7 +529,7 @@ function openShareDialog(){
  addBtn.addEventListener('click',function(){
   if(!hidden.value) return;
   addBtn.disabled=true;
-  api('/boards/'+boardId+'/shares',{method:'POST',json:{ptype:ptype.value,participantId:hidden.value,role:role.value}}).then(function(){ picker.clear(); reloadShares(); }).catch(function(e){ addBtn.disabled=false; PLC.handleError(e); });
+  api('/boards/'+boardId+'/shares',{method:'POST',json:{ptype:ptype.value,participantId:hidden.value,role:role.value}}).then(function(){ picker.clear(); addBtn.disabled=false; reloadShares(); input.focus(); }).catch(function(e){ addBtn.disabled=false; PLC.handleError(e); });
  });
  var form=el('div',{class:'plc-share-add'},[
   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':ptypeId,text:t('Share with')}),ptype]),
@@ -497,7 +561,7 @@ function openLabelsDialog(){
    list.appendChild(row);
   });
  }
- function reload(){ return api('/boards/'+boardId+'/labels').then(function(d){ labels=d.labels||[]; renderList(); }); }
+ function reload(){ return api('/boards/'+boardId+'/labels').then(function(d){ labels=d.labels||[]; renderList(); var ae=document.activeElement; if(!ae||ae===document.body) title.focus(); }); }
  renderList();
  var titleId='plc-label-title', colorId='plc-label-color';
  var title=el('input',{type:'text',id:titleId,class:'plc-input',maxlength:'100'});
@@ -747,7 +811,6 @@ var actionsBtn=qs('#plc-board-actions-btn'); if(actionsBtn) actionsBtn.addEventL
 var onMqChange=function(){ if(boardData) drawBoard(); };
 if(mobileMq.addEventListener) mobileMq.addEventListener('change',onMqChange);
 else if(mobileMq.addListener) mobileMq.addListener(onMqChange);
-qs('#plc-new-board-btn').addEventListener('click',function(){ PLC.inputDialog(t('New board'),t('Board title'),{submitLabel:t('Create')}).then(function(title){ if(title) return api('/boards',{method:'POST',json:{title:title}}); }).then(function(d){ if(d){ location.href=PLC.appBase()+'/boards/'+d.board.id; } }).catch(PLC.handleError); });
 qs('#plc-add-column-btn').addEventListener('click',function(){ if(!boardId) return; promptText(t('Column title')).then(function(title){ if(title) return api('/boards/'+boardId+'/columns',{method:'POST',json:{title:title}}); }).then(render).catch(PLC.handleError); });
 qs('#plc-teacher-dismiss').addEventListener('click',function(){ qs('#plc-teacher').hidden=true; api('/settings/personal',{method:'POST',json:{teacherDismissed:true}}).catch(function(){}); });
 render();

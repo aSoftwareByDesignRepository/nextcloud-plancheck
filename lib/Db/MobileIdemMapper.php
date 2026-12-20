@@ -28,4 +28,15 @@ class MobileIdemMapper extends QBMapper {
 		$e = $this->findEntity($qb);
 		return $e;
 	}
+
+	/**
+	 * Retention: idempotency records only guard retries; past the retention
+	 * window they are dead weight (unbounded growth otherwise).
+	 */
+	public function deleteOlderThan(string $cutoff): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->lt('created_at', $qb->createNamedParameter($cutoff)));
+		return $qb->executeStatement();
+	}
 }

@@ -294,7 +294,7 @@ if(impForm){
   var sampleBtn=$('plc-import-sample');
   if(sampleBtn) sampleBtn.addEventListener('click',function(){
     api('/settings/import/sample').then(function(d){
-      var pre=el('pre',{class:'plc-import-sample__pre',text:JSON.stringify(d.format||d,null,2)});
+      var pre=el('pre',{class:'plc-import-sample__pre',tabindex:'0','aria-label':t('Sample Deck format'),text:JSON.stringify(d.format||d,null,2)});
       /* Read-only view: hideSubmit renders the single Close footer. */
       PLC.openDialog({title:t('Sample Deck format'),body:pre,hideSubmit:true,cancelLabel:t('Close')});
     }).catch(PLC.handleError);

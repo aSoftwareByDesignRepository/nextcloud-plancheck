@@ -671,6 +671,12 @@
 		"Your own PlanCheck preferences.": "Ihre eigenen PlanCheck-Einstellungen.",
 		"Your PLC2 license key for guest portal, evidence chain and companion features.": "Ihr PLC2-Lizenzschlüssel für Gästeportal, Beweiskette und Begleitfunktionen.",
 		"…and %s more": "…und %s weitere",
-		"…and %s more — open the board to see all": "…und %s weitere — öffnen Sie das Board, um alle zu sehen"
+		"…and %s more — open the board to see all": "…und %s weitere — öffnen Sie das Board, um alle zu sehen",
+		"Card archived": "Karte archiviert",
+		"Card restored": "Karte wiederhergestellt",
+		"Restore card": "Karte wiederherstellen",
+		"This card is archived. Restore it to keep working on it.": "Diese Karte ist archiviert. Stelle sie wieder her, um weiterzuarbeiten.",
+		"Due tomorrow": "Morgen fällig",
+		"Has description": "Hat Beschreibung"
 	}
 }

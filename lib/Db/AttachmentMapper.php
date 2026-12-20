@@ -21,6 +21,28 @@ class AttachmentMapper extends QBMapper {
 		return $this->findEntities($qb);
 	}
 
+	/**
+	 * Batched live-attachment counts per card (spec §9 anti-Deck rule:
+	 * one grouped query, never one query per card).
+	 *
+	 * @param list<int> $cardIds
+	 * @return array<int,int> cardId => count
+	 */
+	public function countsByCardIds(array $cardIds): array {
+		if ($cardIds === []) return [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('card_id')->addSelect($qb->func()->count('*', 'total'))
+			->from($this->getTableName())
+			->where($qb->expr()->in('card_id', $qb->createNamedParameter($cardIds, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
+			->andWhere($qb->expr()->isNull('deleted_at'))
+			->groupBy('card_id');
+		$out = [];
+		$res = $qb->executeQuery();
+		while (($row = $res->fetch()) !== false) { $out[(int)$row['card_id']] = (int)($row['total'] ?? 0); }
+		$res->closeCursor();
+		return $out;
+	}
+
 	/** Soft-deleted attachments whose retention expired (CleanupJob blob purge). */
 	public function findDeletedBefore(string $cutoff): array {
 		$qb = $this->db->getQueryBuilder();

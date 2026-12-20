@@ -97,6 +97,18 @@ class ChainService
 	 * Append one chained entry for a just-written activity row.
 	 * Caller must already hold the mutation; this acquires the chain lock.
 	 */
+	/**
+	 * Which of these activity ids are referenced by a chain entry?
+	 * Batched so the retention job never loads the whole chain.
+	 *
+	 * @param list<int> $activityIds
+	 * @return array<int,true>
+	 */
+	public function activityIdsAmong(array $activityIds): array
+	{
+		return $this->chainMapper->findActivityIdsAmong($activityIds);
+	}
+
 	public function append(Board $board, Activity $activity, mixed $payload): ChainEntry
 	{
 		$boardId = (int)$board->getId();

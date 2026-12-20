@@ -672,6 +672,12 @@ OC.L10N.register(
 	"Your own PlanCheck preferences." : "Your own PlanCheck preferences.",
 	"Your PLC2 license key for guest portal, evidence chain and companion features." : "Your PLC2 license key for guest portal, evidence chain and companion features.",
 	"…and %s more" : "…and %s more",
-	"…and %s more — open the board to see all" : "…and %s more — open the board to see all"
+	"…and %s more — open the board to see all" : "…and %s more — open the board to see all",
+	"Card archived" : "Card archived",
+	"Card restored" : "Card restored",
+	"Restore card" : "Restore card",
+	"This card is archived. Restore it to keep working on it." : "This card is archived. Restore it to keep working on it.",
+	"Due tomorrow" : "Due tomorrow",
+	"Has description" : "Has description"
 	}
 );

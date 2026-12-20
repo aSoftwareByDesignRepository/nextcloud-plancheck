@@ -8,7 +8,7 @@ use OCA\PlanCheck\BackgroundJob\CleanupJob;
 use OCA\PlanCheck\Db\ActivityMapper;
 use OCA\PlanCheck\Db\Attachment;
 use OCA\PlanCheck\Db\AttachmentMapper;
-use OCA\PlanCheck\Db\ChainEntryMapper;
+use OCA\PlanCheck\Db\GuestTokenMapper; use OCA\PlanCheck\Db\MobileIdemMapper;
 use OCA\PlanCheck\Service\ActivityService;
 use OCA\PlanCheck\Service\AttachmentService;
 use OCP\AppFramework\Utility\ITimeFactory;
@@ -52,9 +52,7 @@ final class CleanupJobArchiveOrphansTest extends TestCase
 	private function runJob(AttachmentMapper $attachments, AttachmentService $attachSvc): void
 	{
 		$activity = $this->createMock(ActivityService::class);
-		$chain = $this->createMock(ChainEntryMapper::class);
-		$chain->method('findAllActivityIds')->willReturn([]);
-		$job = new CleanupJob($this->time(), $activity, $chain, $this->createMock(ActivityMapper::class), $this->db(), $attachments, $attachSvc, $this->createMock(\Psr\Log\LoggerInterface::class));
+		$job = new CleanupJob($this->time(), $activity, $this->createMock(ActivityMapper::class), $this->createMock(MobileIdemMapper::class), $this->createMock(GuestTokenMapper::class), $this->db(), $attachments, $attachSvc, $this->createMock(\Psr\Log\LoggerInterface::class));
 		$m = new \ReflectionMethod(CleanupJob::class, 'run');
 		$m->setAccessible(true);
 		$m->invoke($job, null);
@@ -90,5 +88,23 @@ final class CleanupJobArchiveOrphansTest extends TestCase
 		$svc->method('resolveFile')->willThrowException(new \RuntimeException('files unavailable'));
 
 		$this->runJob($attachments, $svc);
+	}
+
+	public function testRetentionPrunesIdempotencyAndDeadGuestTokens(): void
+	{
+		$attachments = $this->createMock(AttachmentMapper::class);
+		$attachments->method('findDeletedBefore')->willReturn([]);
+		$attachments->method('findOrphanedByDeletedCards')->willReturn([]);
+		$activity = $this->createMock(ActivityService::class);
+		$activity->expects($this->once())->method('purgeOlderThan');
+		$mobile = $this->createMock(MobileIdemMapper::class);
+		$mobile->expects($this->once())->method('deleteOlderThan');
+		$guest = $this->createMock(GuestTokenMapper::class);
+		$guest->expects($this->once())->method('deleteDeadBefore');
+
+		$job = new CleanupJob($this->time(), $activity, $this->createMock(ActivityMapper::class), $mobile, $guest, $this->db(), $attachments, $this->createMock(AttachmentService::class), $this->createMock(\Psr\Log\LoggerInterface::class));
+		$m = new \ReflectionMethod(CleanupJob::class, 'run');
+		$m->setAccessible(true);
+		$m->invoke($job, null);
 	}
 }

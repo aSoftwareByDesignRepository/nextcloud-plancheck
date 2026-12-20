@@ -16,7 +16,7 @@ function load(){ api('/guest/api/board').then(function(d){
   col.cards.forEach(function(c){
    var node=el('article',{class:'plc-card'},[el('h4',{text:c.title})]);
    (c.comments||[]).forEach(function(cm){ node.appendChild(el('p',{text:cm.authorUid+': '+cm.body})); });
-   var ta=el('textarea',{'aria-label':L('comment','Comment')});
+   var ta=el('textarea',{'aria-label':L('comment','Comment'),class:'plc-textarea'});
    var btn=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:L('comment','Comment')});
    btn.addEventListener('click',function(){ api('/guest/api/cards/'+c.id+'/comments',{method:'POST',json:{body:ta.value}}).then(load).catch(function(e){ root.appendChild(el('p',{text:String(e)})); }); });
    node.appendChild(ta); node.appendChild(btn); root.appendChild(node);

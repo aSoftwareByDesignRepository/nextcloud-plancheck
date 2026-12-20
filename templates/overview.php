@@ -34,15 +34,15 @@
 		<div id="plc-overview-controls" class="plc-overview-controls">
 			<div id="plc-overview-filters" class="plc-quick-filters">
 				<span class="plc-quick-filters__label" id="plc-overview-filter-label"><?php p($l->t('Show')); ?></span>
-				<div id="plc-overview-filter-pills" class="plc-filter-bar" role="radiogroup" aria-labelledby="plc-overview-filter-label"></div>
+				<div id="plc-overview-filter-pills" class="plc-filter-bar" role="group" aria-labelledby="plc-overview-filter-label"></div>
 				<span id="plc-overview-filter-count" class="plc-list-head__count" aria-live="polite"></span>
 			</div>
 			<div id="plc-overview-mode-row" class="plc-overview-mode-row">
-				<div class="plc-filter-bar" role="radiogroup" aria-label="<?php p($l->t('Display mode')); ?>">
+				<div class="plc-filter-bar" role="group" aria-label="<?php p($l->t('Display mode')); ?>">
 					<button type="button" class="plc-filter" id="plc-mode-list" aria-pressed="true"><?php p($l->t('List')); ?></button>
 					<button type="button" class="plc-filter" id="plc-mode-horizon" aria-pressed="false"><?php p($l->t('Horizon')); ?></button>
 				</div>
-				<div id="plc-overview-window-pills" class="plc-filter-bar" role="radiogroup" aria-label="<?php p($l->t('Horizon window')); ?>" hidden>
+				<div id="plc-overview-window-pills" class="plc-filter-bar" role="group" aria-label="<?php p($l->t('Horizon window')); ?>" hidden>
 					<button type="button" class="plc-filter" data-window="7" aria-pressed="false">7 <?php p($l->t('days')); ?></button>
 					<button type="button" class="plc-filter" data-window="14" aria-pressed="true">14 <?php p($l->t('days')); ?></button>
 					<button type="button" class="plc-filter" data-window="30" aria-pressed="false">30 <?php p($l->t('days')); ?></button>

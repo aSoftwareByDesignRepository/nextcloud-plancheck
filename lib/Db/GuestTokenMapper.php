@@ -33,4 +33,18 @@ class GuestTokenMapper extends QBMapper {
 		$e = $this->findEntity($qb);
 		return $e;
 	}
+
+	/**
+	 * Retention: revoked or expired tokens older than the cutoff carry no
+	 * access anymore; their hashes are only retained for 90 days of audit.
+	 */
+	public function deleteDeadBefore(string $cutoff): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->delete($this->getTableName())
+			->where($qb->expr()->orX(
+				$qb->expr()->andX($qb->expr()->isNotNull('revoked_at'), $qb->expr()->lt('revoked_at', $qb->createNamedParameter($cutoff))),
+				$qb->expr()->andX($qb->expr()->isNotNull('expires_at'), $qb->expr()->lt('expires_at', $qb->createNamedParameter($cutoff))),
+			));
+		return $qb->executeStatement();
+	}
 }

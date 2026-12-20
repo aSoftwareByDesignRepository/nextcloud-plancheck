@@ -553,6 +553,14 @@
 .plc-btn--icon { padding-inline:var(--plc-space-2); }
 #app-content.plc-app .plc-column__header .plc-column__delete { margin-inline-start:auto !important; color:var(--plc-danger-ink); }
 .plc-column__delete:hover { color:var(--plc-danger-ink); background:var(--plc-tint-danger); }
+@media (max-width:480px){
+	/* Narrow board: keep the column title on one line and let the icon
+	   actions wrap into their own right-aligned row instead of squeezing
+	   "To do" into "To / do". Targets stay 44px. */
+	.plc-column__header { flex-wrap:wrap; row-gap:var(--plc-space-1); }
+	.plc-column__header h3 { flex:1 1 auto; white-space:nowrap; overflow-wrap:normal; }
+	.plc-column__header > .plc-btn--icon:first-of-type { margin-inline-start:auto; }
+}
 .plc-column__cards { display:flex; flex-direction:column; gap:var(--plc-space-3); padding:var(--plc-space-3); flex:1 1 auto; min-height:4rem; }
 .plc-column__empty { margin:0; padding:var(--plc-space-4) var(--plc-space-2); text-align:center; color:var(--plc-muted); font-size:var(--plc-fs-sm); }
 .plc-column--dragover { outline:2px dashed var(--plc-primary); outline-offset:-2px; }
@@ -651,6 +659,10 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 /* Guest token rows (FM-19): label/expiry text + revoke control. */
 .plc-guest-token-row { display:flex; align-items:center; justify-content:space-between; gap:var(--plc-space-2); flex-wrap:wrap; padding-block:var(--plc-space-2); border-bottom:1px solid var(--plc-border); }
 .plc-guest-token-meta { min-width:0; overflow-wrap:anywhere; }
+
+/* Inline card capture (Trello-pattern): one field, Enter adds and stays open. */
+.plc-quick-add { display:flex; flex-direction:column; gap:var(--plc-space-2); padding:var(--plc-space-2); border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius); background:var(--plc-bg-card); }
+.plc-quick-add__actions { display:flex; justify-content:flex-end; gap:var(--plc-space-2); }
 /* Share management (FM-02): one row per participant + role control. */
 .plc-share-list { display:flex; flex-direction:column; gap:var(--plc-space-2); }
 .plc-share-row { display:flex; align-items:center; gap:var(--plc-space-2); flex-wrap:wrap; padding-block:var(--plc-space-2); border-bottom:1px solid var(--plc-border); }
@@ -746,3 +758,27 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 @media (max-width:480px){
 	.plc-overview-mode-row { align-items:stretch; }
 }
+
+/* === Guest portal surface (FM-19) ===
+   Standalone NC guest layout: no .plc-app shell, so this surface carries its
+   own rhythm and a readable board panel instead of inheriting centred login
+   text over the themed wallpaper. */
+.plc-guest-wrap { box-sizing:border-box; max-width:52rem; margin-inline:auto; padding:var(--plc-space-4) var(--plc-space-4) var(--plc-space-8); text-align:start; }
+.plc-guest-wrap > h1 { text-align:center; margin-block:0 var(--plc-space-4); }
+#plc-guest-exchange { display:flex; flex-direction:column; gap:var(--plc-space-3); max-width:28rem; margin:0 auto var(--plc-space-6); text-align:start; }
+#plc-guest-exchange label { display:flex; flex-direction:column; gap:var(--plc-space-2); font-weight:600; }
+#plc-guest-exchange input { min-height:var(--plc-touch); }
+#plc-guest-exchange button { min-height:var(--plc-touch); align-self:flex-end; }
+#plc-guest-board { display:flex; flex-direction:column; gap:var(--plc-space-3); background:var(--plc-bg-card); color:var(--plc-text); border:1px solid var(--plc-border); border-radius:var(--plc-radius-lg); padding:var(--plc-space-4); }
+#plc-guest-board:empty { display:none; }
+#plc-guest-board h2 { margin:0; }
+#plc-guest-board h3 { margin:var(--plc-space-3) 0 0; padding-bottom:var(--plc-space-2); border-bottom:1px solid var(--plc-border); }
+#plc-guest-board article { display:flex; flex-direction:column; gap:var(--plc-space-2); padding:var(--plc-space-3); border:1px solid var(--plc-border); border-radius:var(--plc-radius); background:var(--plc-bg); }
+#plc-guest-board article h4, #plc-guest-board article p { margin:0; }
+#plc-guest-board textarea { width:100%; min-height:4.5rem; }
+#plc-guest-board button { min-height:var(--plc-touch); align-self:flex-end; }
+#plc-guest-board .plc-activity-list { margin:0; padding-inline-start:var(--plc-space-5); display:flex; flex-direction:column; gap:var(--plc-space-2); }
+@media (max-width:480px){ #plc-guest-board { padding:var(--plc-space-3); } }
+
+/* Touch floor for short filter labels ("All" was 41px wide). */
+#plc-board-pills button { min-width:var(--plc-touch); }

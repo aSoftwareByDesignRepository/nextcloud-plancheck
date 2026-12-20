@@ -27,10 +27,12 @@ class ChainEntryMapper extends QBMapper {
 			->orderBy('seq', 'DESC')->setMaxResults(1);
 		try { return $this->findEntity($qb); } catch (DoesNotExistException) { return null; }
 	}
-	/** @return array<int,true> activity ids referenced by any chain entry */
-	public function findAllActivityIds(): array {
+	/** @param list<int> $activityIds @return array<int,true> activity ids among $activityIds referenced by a chain entry */
+	public function findActivityIdsAmong(array $activityIds): array {
+		if ($activityIds === []) { return []; }
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('activity_id')->from($this->getTableName());
+		$qb->select('activity_id')->from($this->getTableName())
+			->where($qb->expr()->in('activity_id', $qb->createNamedParameter($activityIds, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)));
 		$out = [];
 		$res = $qb->executeQuery();
 		while (($row = $res->fetch()) !== false) { $out[(int)$row['activity_id']] = true; }

@@ -8,6 +8,7 @@ use OCA\PlanCheck\Db\Card;
 use OCA\PlanCheck\Db\CardAssigneeMapper;
 use OCA\PlanCheck\Db\CardLabelMapper;
 use OCA\PlanCheck\Db\CardMapper;
+use OCA\PlanCheck\Db\AttachmentMapper;
 use OCA\PlanCheck\Db\CheckItem;
 use OCA\PlanCheck\Db\CheckItemMapper;
 use OCA\PlanCheck\Db\ColumnEntity;
@@ -54,6 +55,7 @@ final class CardServiceCasAndRebalanceTest extends TestCase {
 			$cols,
 			$activity,
 			$this->createMock(TimeBookingMapper::class),
+			$this->createMock(AttachmentMapper::class),
 			$this->createMock(NotificationService::class),
 			$this->createMock(IUserManager::class),
 			$time,
