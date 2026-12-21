@@ -532,6 +532,10 @@
 /* === PlanCheck kanban / timeline / dashboard (app-local, FM-07/13/20) === */
 .plc-board-wrap, .plc-timeline-wrap, .plc-settings-wrap, .plc-dashboard, .plc-guest-wrap { display:flex; flex-direction:column; gap:var(--plc-space-4); min-width:0; }
 .plc-board-toolbar { display:flex; flex-wrap:wrap; gap:var(--plc-space-3); align-items:flex-start; }
+/* Two bands, not three: navigation + actions share the first row (the
+   spacer pushes the buttons right), filters + count + clear own the
+   second. Five pill groups cannot share one row with the actions. */
+.plc-board-filters-row { order:2; flex:1 1 100%; display:flex; flex-wrap:wrap; gap:var(--plc-space-3); align-items:flex-start; }
 .plc-board-toolbar label { display:flex; flex-direction:column; gap:var(--plc-space-1); font-size:var(--plc-fs-sm); color:var(--plc-muted); }
 .plc-board-selector { display:flex; flex-wrap:wrap; gap:var(--plc-space-2); }
 .plc-hint { color:var(--plc-muted); font-size:var(--plc-fs-sm); }
@@ -560,7 +564,10 @@
 .plc-column:has(.plc-column__menu:not([hidden])) .plc-column__header { border-radius:var(--plc-radius-md) var(--plc-radius-md) 0 0; }
 .plc-column__menu { position:absolute; inset-block-start:calc(100% + var(--plc-space-1)); inset-inline-end:0; z-index:30; display:flex; flex-direction:column; gap:var(--plc-space-1); min-width:14rem; max-width:min(16rem,calc(100vw - var(--plc-space-6))); margin:0; padding:var(--plc-space-1); list-style:none; background:var(--plc-bg-card); border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius-md); box-shadow:var(--plc-shadow-md); }
 .plc-column__menu[hidden] { display:none; }
-.plc-column__menu-item { width:100%; justify-content:flex-start; text-align:start; white-space:normal; }
+/* Scoped: the pack's .plc-btn inline-flex out-specifies the bare class, so
+   the item would only be as wide as its text and the highlight would stop
+   short of the menu edge. */
+#app-content.plc-app .plc-column__menu-item { width:100%; justify-content:flex-start; text-align:start; white-space:normal; }
 /* The pack's #app-content .plc-btn rule is ID-scoped + !important; match its
    specificity (and add one class) so the danger item keeps its ink instead of
    silently rendering as a normal item. */
@@ -573,15 +580,23 @@
 	.plc-column__header h3 { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
 }
 .plc-column__cards { display:flex; flex-direction:column; gap:var(--plc-space-3); padding:var(--plc-space-3); flex:1 1 auto; min-height:4rem; }
+/* shell-chrome gives every .plc-card a 24px top margin; inside a
+   gap-managed container that double-spaces (ATLAS rendered-surface
+   card-sibling-margin). Match the pack's two-ID specificity. */
+#content.app-plancheck #app-content :is(.plc-column__cards, .plc-board-wrap) > .plc-card { margin-top:0; }
 .plc-column__empty { margin:0; padding:var(--plc-space-4) var(--plc-space-2); text-align:center; color:var(--plc-muted); font-size:var(--plc-fs-sm); }
 .plc-column--dragover { outline:2px dashed var(--plc-primary); outline-offset:-2px; }
 .plc-column--dragover .plc-column__cards { background:color-mix(in srgb,var(--plc-primary) 8%,transparent); }
-.plc-kanban-card { display:flex; flex-direction:column; gap:var(--plc-space-2); padding:var(--plc-space-3) var(--plc-space-4); background:var(--plc-bg-card); border:1px solid color-mix(in srgb,var(--plc-border) 85%,var(--plc-kanban-accent) 15%); border-radius:var(--plc-radius-md); box-shadow:var(--plc-shadow-sm); cursor:grab; transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease; }
+.plc-kanban-card { display:flex; flex-direction:column; gap:var(--plc-space-2); padding:var(--plc-space-3) var(--plc-space-4); background:var(--plc-bg-card); border:1px solid color-mix(in srgb,var(--plc-border) 85%,var(--plc-kanban-accent) 15%); border-radius:var(--plc-radius-md); box-shadow:var(--plc-shadow-sm); cursor:pointer; transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease; }
 .plc-kanban-card:hover { border-color:color-mix(in srgb,var(--plc-kanban-accent) 45%,var(--plc-border)); box-shadow:var(--plc-shadow-md); transform:translateY(-1px); }
-.plc-kanban-card:active { cursor:grabbing; }
+/* Grab only when the card is actually draggable (editors on desktop). */
+.plc-kanban-card[draggable="true"] { cursor:grab; }
+.plc-kanban-card[draggable="true"]:active { cursor:grabbing; }
 .plc-kanban-card--dragging { opacity:.5; }
 .plc-kanban-card:focus-visible { outline:var(--plc-focus); outline-offset:var(--plc-focus-offset); }
-.plc-kanban-card h4 { margin:0; font-size:var(--plc-fs-md); font-weight:600; line-height:var(--plc-line-tight); overflow-wrap:anywhere; }
+/* The face is a scannable summary: a 500-char title must not become a
+   300px wall. Full text stays in aria-label and the detail dialog. */
+.plc-kanban-card h4 { margin:0; font-size:var(--plc-fs-md); font-weight:600; line-height:var(--plc-line-tight); overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .plc-badge-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--plc-space-2); }
 .plc-badge .plc-icon { width:.875rem; height:.875rem; flex:0 0 auto; }
 /* Label colour dots (LabelService COLOR_KEYS allowlist): colour is a
@@ -603,6 +618,12 @@
 #app-content.plc-app .plc-filter[data-color="blue"]::before { background:var(--plc-label-blue); }
 #app-content.plc-app .plc-filter[data-color="purple"]::before { background:var(--plc-label-purple); }
 #app-content.plc-app .plc-filter[data-color="gray"]::before { background:var(--plc-label-gray); }
+/* The pack's pressed recipe (.plc-filter[aria-pressed]) loses the cascade
+   to its own ID-scoped base rule (#app-content .plc-filter), so active
+   filters were visually identical to inactive ones. Restate the same
+   recipe at app scope; tokens only. */
+#app-content.plc-app .plc-filter[aria-pressed='true'],
+#app-content.plc-app .plc-filter[aria-current='true'] { background:var(--plc-tint-info); border-color:var(--color-primary-element); font-weight:600; }
 .plc-avatar { display:inline-flex; align-items:center; justify-content:center; width:1.75rem; height:1.75rem; border-radius:50%; background:color-mix(in srgb,var(--plc-primary) 18%,var(--plc-bg-card)); border:1px solid color-mix(in srgb,var(--plc-primary) 35%,transparent); color:var(--plc-text); font-size:var(--plc-fs-xs); font-weight:700; line-height:1; }
 /* No resting opacity dimming: at .55 the Move/Open labels measured 3.69:1
    on white (WCAG 1.4.3 fail, Lighthouse 2026-12-17). Tertiary button styling
@@ -709,6 +730,9 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 .plc-column-switcher { display:none; }
 .plc-column-switcher[hidden] { display:none; }
 .plc-column-switcher__pill { flex:0 0 auto; min-height:var(--plc-touch); padding:var(--plc-space-2) var(--plc-space-4); border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius-pill); background:var(--plc-bg-card); color:var(--plc-text); font-weight:600; cursor:pointer; }
+/* Nextcloud's global button rule out-specifies the bare class and drops the
+   pill to 34px; the app's own touch floor must win. */
+#app-content.plc-app .plc-column-switcher__pill { min-height:var(--plc-touch); }
 .plc-column-switcher__pill[aria-pressed="true"] { background:var(--plc-primary); color:var(--plc-bg); border-color:var(--plc-primary); }
 @media (max-width:768.98px){ .plc-column-switcher { display:flex; gap:var(--plc-space-2); overflow-x:auto; padding-block:var(--plc-space-2); } }
 @media (forced-colors: active){ .plc-column-switcher__pill[aria-pressed="true"] { outline:2px solid Highlight; outline-offset:-2px; } }
@@ -741,6 +765,9 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 .plc-dashboard-section { margin-block-start:var(--plc-space-4); min-width:0; }
 .plc-skeleton-tile { min-height:6rem; border-radius:var(--plc-radius-md); background:var(--plc-bg-soft); border:1px solid var(--plc-border); }
 .plc-attention-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--plc-space-2); }
+/* Markerless by design; named so the ATLAS rendered-surface contract can
+   tell an intentional reset from an inherited one. */
+.plc-list--plain { list-style:none; }
 .plc-attention-item { display:flex; flex-wrap:wrap; align-items:center; gap:var(--plc-space-3); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); padding:var(--plc-space-3) var(--plc-space-4); min-height:var(--plc-touch); }
 .plc-attention-link { font-weight:600; color:var(--plc-text); min-height:var(--plc-touch); display:inline-flex; align-items:center; }
 .plc-attention-board { color:var(--plc-muted); }

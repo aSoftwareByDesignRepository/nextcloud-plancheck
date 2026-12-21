@@ -11,9 +11,11 @@ use OCA\PlanCheck\Service\IconCatalog;
    <a class="plc-segmented__item" id="plc-timeline-link" href="<?php p($_['urls']['boardTimeline'] ?? '#'); ?>"><?php p($l->t('Timeline')); ?></a>
   </nav>
 
-  <div id="plc-board-filters" class="plc-board-filters"></div>
-  <span id="plc-filter-count" class="plc-list-head__count" aria-live="polite"></span>
-  <button type="button" class="plc-btn plc-btn--tertiary" id="plc-clear-filters" hidden><?php p($l->t('Clear filters')); ?></button>
+  <div class="plc-board-filters-row">
+   <div id="plc-board-filters" class="plc-board-filters"></div>
+   <span id="plc-filter-count" class="plc-list-head__count" aria-live="polite"></span>
+   <button type="button" class="plc-btn plc-btn--tertiary" id="plc-clear-filters" hidden><?php p($l->t('Clear filters')); ?></button>
+  </div>
 
   <span class="plc-board-toolbar__spacer"></span>
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-share-btn" hidden><?php p($l->t('Share')); ?></button>

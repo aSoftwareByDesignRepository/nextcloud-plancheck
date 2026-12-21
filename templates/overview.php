@@ -60,7 +60,7 @@
 				<h3 id="plc-overview-people-heading" class="plc-list-head__title"><?php p($l->t('Workload by person')); ?></h3>
 				<span id="plc-overview-people-count" class="plc-list-head__count" aria-live="polite"></span>
 			</div>
-			<ul id="plc-overview-people" class="plc-attention-list"></ul>
+			<ul id="plc-overview-people" class="plc-attention-list plc-list--plain"></ul>
 			<p id="plc-overview-people-more" class="plc-hint" hidden></p>
 		</section>
 
@@ -69,7 +69,7 @@
 				<h3 id="plc-overview-boards-heading" class="plc-list-head__title"><?php p($l->t('Boards')); ?></h3>
 				<span id="plc-overview-boards-count" class="plc-list-head__count" aria-live="polite"></span>
 			</div>
-			<ul id="plc-overview-boards" class="plc-attention-list"></ul>
+			<ul id="plc-overview-boards" class="plc-attention-list plc-list--plain"></ul>
 			<p id="plc-overview-archived" class="plc-hint" hidden></p>
 		</section>
 

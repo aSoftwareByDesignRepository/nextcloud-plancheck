@@ -36,7 +36,7 @@ function updateFilterCount(){
    values only ever reach the DOM as text. */
 var DUE_BUCKETS=['overdue','today','week','none'];
 var QUICK_FILTERS=['mine','recent'];
-function filterCompare(a,b){ var na=/^\d+$/.test(a), nb=/^\d+$/.test(b); if(na&&nb) return parseInt(a,10)-parseInt(b,10); return a<b?-1:(a>b?1:0); }
+function filterCompare(a,b){ var na=/^\d+$/.test(a), nb=/^\d+$/.test(b); if(na&&nb){ var d=parseInt(a,10)-parseInt(b,10); if(d!==0) return d; } return a<b?-1:(a>b?1:0); }
 function sortedUnique(arr){ var seen=Object.create(null),out=[]; (arr||[]).forEach(function(v){ v=String(v); if(v!==''&&!seen[v]){ seen[v]=1; out.push(v); } }); return out.sort(filterCompare); }
 function readFilterParams(){
  var params=new URLSearchParams(location.search);
@@ -229,10 +229,13 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
  drawColumnSwitcher();
  var boardEl=el('div',{class:'plc-kanban'},[]);
  var canEdit=['owner','manager','editor'].indexOf(b.role)>=0;
+ /* A viewer has no drag, composer or column menu: the drag/add teacher copy
+    would be a dead instruction. Never un-hide a dismissed hint. */
+ var teacher=qs('#plc-teacher'); if(teacher&&!canEdit) teacher.hidden=true;
  cols.forEach(function(col,colIdx){
    var doneByTitle=/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i.test(col.title);
    var doneTitle=!!col.isDone||doneByTitle;
-   var colEl=el('section',{class:'plc-column'+(doneTitle?' plc-column--done':'')+(col.wipBreached?' plc-column--wip':''),'data-column-id':String(col.id),'aria-label':col.title+(doneTitle?' ('+t('Done')+')':'')},[]);
+   var colEl=el('section',{class:'plc-column'+(doneTitle?' plc-column--done':'')+(col.wipBreached?' plc-column--wip':''),'data-column-id':String(col.id),'aria-label':col.title+((doneTitle&&!doneByTitle)?' ('+t('Done')+')':'')},[]);
    var head=el('header',{class:'plc-column__header'},[el('span',{class:'plc-column__marker','aria-hidden':'true'}),el('h3',{text:col.title}),el('span',{class:'plc-badge plc-column__count',text:String(col.wipCount)+(col.wipLimit!=null?'/'+col.wipLimit:'')})]);
    /* Done is not colour-only: the accent already cycles by position, so a
       title that does not say "done" gets an explicit badge (the section's
@@ -244,7 +247,7 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
    var list=el('div',{class:'plc-column__cards'},[]);
    var visible=col.cards.filter(cardVisible);
    var lim=shown[col.id]||50; visible.slice(0,lim).forEach(function(c){ list.appendChild(cardEl(c,col,canEdit)); }); if(visible.length>lim) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Show more')+' ('+(visible.length-lim)+')',onclick:function(){ shown[col.id]=lim+50; drawBoard(); }}));
-   if(!visible.length) list.appendChild(el('p',{class:'plc-column__empty',text:filterActive()?t('No cards match these filters.'):t('Drop a card here, or add one.')}));
+   if(!visible.length) list.appendChild(el('p',{class:'plc-column__empty',text:filterActive()?t('No cards match these filters.'):(canEdit?t('Drop a card here, or add one.'):t('No cards yet'))}));
    if(canEdit){
      if(quickAddColumn===col.id) list.appendChild(quickAddComposer(col));
      else list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-add-card',text:t('Add card'),onclick:function(){ quickAddColumn=col.id; drawBoard(); var qi=qs('#plc-quick-add-input'); if(qi) qi.focus(); }}));

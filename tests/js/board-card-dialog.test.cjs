@@ -19,6 +19,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'js', 'pages', 'board.js'), 'utf8');
 
 let failures = 0;
+/* Tracked focus: the stub used to make focus() a no-op, which made every
+   focus-return AC unobservable (mutation M10 survived). document.activeElement
+   reads this. */
+let focusedElement = null;
 function assert(cond, msg) {
   if (!cond) { failures += 1; process.stderr.write('FAIL: ' + msg + '\n'); }
 }
@@ -55,7 +59,7 @@ class FakeEl {
   removeEventListener() {}
   fire(type, ev) { (this._handlers[type] || []).forEach((fn) => fn(ev || { preventDefault() {}, stopPropagation() {}, target: this })); }
   scrollIntoView() {}
-  focus() {}
+  focus() { focusedElement = this; }
   set innerHTML(v) { this.children = []; this._text = ''; }
   set textContent(v) { this._text = String(v === null || v === undefined ? '' : v); this.children = []; }
   get textContent() {
@@ -196,9 +200,16 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
     createElement: (tag) => new FakeEl(tag),
     createTextNode: (txt) => ({ textContent: String(txt) }),
     addEventListener(type, fn) { (docHandlers[type] = docHandlers[type] || []).push(fn); },
-    activeElement: null,
+    get activeElement() { return focusedElement; },
     title: '',
   };
+  const confirmCalls = [];
+  const parsedDates = [];
+  /* Date.parse spy: V8 accepts both "Y-m-d H:i:s" and the T form, so only a
+     recorded argument can prove the space->T normalization (mutation M20). */
+  class SpyDate extends Date {
+    static parse(s) { parsedDates.push(String(s)); return super.parse(s); }
+  }
   const api = (path, o) => {
     apiCalls.push({ path, opts: o });
     const m = (o && o.method) || 'GET';
@@ -220,6 +231,7 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
     }
     if (path === '/cards/42' && m === 'GET') return Promise.resolve({ card: Object.assign({}, opts.card || cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'DELETE') return Promise.resolve({ archived: true });
+    if (path === '/cards/42/move' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { columnId: o.json.columnId }), wipExceeded: false, columnId: o.json.columnId });
     if (path === '/cards/42/restore' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'PATCH') {
       const upd = Object.assign({}, cardFixture.card, o.json || {}, { revision: (o.json && o.json.expectedRevision ? o.json.expectedRevision : 3) + 1 });
@@ -274,7 +286,7 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
       if (cfg.onOpen) cfg.onOpen(api2);
       return api2;
     },
-    confirmDialog: () => Promise.resolve(true),
+    confirmDialog: (text) => { confirmCalls.push(String(text)); return Promise.resolve(true); },
     inputDialog: () => Promise.resolve(null),
     toast() {},
     busyGuard: () => ({ tryStart: () => true, end() {} }),
@@ -288,7 +300,7 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
     OC: { getCurrentUser: () => (opts.uid === null ? null : { uid: opts.uid || 'alice' }) },
     location: loc,
     history: { replaceState(state, title, url) { if (opts.historyThrows) throw new Error('replaceState denied'); historyCalls.push(url); if (url) { const u = new URL(url, 'http://localhost'); loc.search = u.search; loc.hash = u.hash; } loc.href = url; }, length: 7 },
-    URL, URLSearchParams, AbortController, console, FormData,
+    URL, URLSearchParams, AbortController, console, FormData, Date: SpyDate,
     setTimeout, clearTimeout, setImmediate,
     innerWidth: 1280,
     matchMedia: (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
@@ -301,7 +313,7 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
   vm.createContext(sandbox);
   vm.runInContext(SRC, sandbox, { filename: 'board.js' });
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
-  return { byId, historyCalls, location: loc, sandbox, apiCalls, dialogs, docHandlers };
+  return { byId, historyCalls, location: loc, sandbox, apiCalls, dialogs, docHandlers, confirmCalls, parsedDates };
 }
 
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
@@ -1076,6 +1088,141 @@ async function calmBoardSuite() {
     let pressedQuick = null;
     walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'mine') pressedQuick = n.getAttribute('aria-pressed'); });
     assert(pressedQuick === 'false', 'FM-AW-01: duplicate URL values are deduped so one click clears the pill, got ' + pressedQuick + ' ' + JSON.stringify(quickStates));
+  }
+
+  // ---------- pins added by independent mutation review (2026-12-21) ----------
+  {
+    // FM-CB-02 AC-3: Escape returns focus to the trigger.
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+    const trigger = findTrigger(ctx.byId['plc-board'], 7);
+    trigger.focus();
+    trigger.fire('click', { stopPropagation() {}, target: trigger });
+    const menu = findById(ctx.byId['plc-board'], 'plc-column-menu-7');
+    let firstItem = null;
+    walkAll(menu, (n) => { if (!firstItem && n.tagName === 'BUTTON') firstItem = n; });
+    firstItem.focus();
+    (ctx.docHandlers.keydown || []).forEach((fn) => fn({ key: 'Escape', preventDefault() {}, stopPropagation() {} }));
+    assert(ctx.sandbox.document.activeElement === trigger, 'FM-CB-02 AC-3: Escape returns focus from the menu item to the trigger');
+  }
+
+  {
+    // FM-CB-03 AC-3: a stale fl id is pruned once labels load - it must never
+    // empty the board (prune in applyUrlFiltersForLabels, not just later).
+    const ctx = await boot([], [], { selected: [], cfg: null }, { search: '?fl=999' });
+    await settle();
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') !== null, 'FM-CB-03 AC-3: a stale fl id does not hide the board');
+    assert(!/fl=/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-CB-03 AC-3: the stale fl id is removed from the URL');
+  }
+
+  {
+    // AS-AW-2: updatedAt is parsed in its T-normalized form.
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+    let recent = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (!recent && n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'recent') recent = n; });
+    recent.fire('click');
+    await flush();
+    assert(ctx.parsedDates.some((s) => /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(s)), 'AS-AW-2: updatedAt is parsed T-normalized, got ' + JSON.stringify(ctx.parsedDates.slice(0, 3)));
+  }
+
+  {
+    // Due filter: "Next 7 days" includes a card due today.
+    const today = localStamp(0).slice(0, 10);
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: { board: { id: 5, title: 'B', role: 'owner' }, columns: [{ id: 7, title: 'Col', wipCount: 1, cards: [{ id: 42, columnId: 7, title: 'Due today', revision: 1, position: 1024, assignees: [], labelIds: [], checklist: { done: 0, total: 0 }, updatedAt: localStamp(1000), dueAt: today + ' 00:00:00' }] }], shares: [] } });
+    let week = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (!week && n.getAttribute && n.getAttribute('data-filter-kind') === 'due' && n.getAttribute('data-filter-value') === 'week') week = n; });
+    week.fire('click');
+    await flush();
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') !== null, 'FM-CB-03: Next 7 days includes a card due today');
+  }
+
+  {
+    // FM-CB-01 AC-6: board load issues no card requests.
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+    const paths = ctx.apiCalls.map((c) => c.path);
+    assert(!paths.some((p) => p.startsWith('/cards/')), 'FM-CB-01 AC-6: board load issues no card requests, got ' + JSON.stringify(paths));
+  }
+
+  {
+    // FM-CB-01 AC-4: Move dialog submit parses before:/after ids.
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    findByText(ctx.dialogs[ctx.dialogs.length - 1].api.body, 'Move card').fire('click');
+    await flush();
+    const moveCfg = ctx.dialogs[ctx.dialogs.length - 1].cfg;
+    const colSel = findById(moveCfg.body, 'plc-move-column');
+    const posSel = findById(moveCfg.body, 'plc-move-position');
+    colSel.value = '7';
+    (ctx.docHandlers.change || []).forEach((fn) => fn({ target: colSel }));
+    posSel.value = 'before:43';
+    await moveCfg.onSubmit({ get: (k) => ({ columnId: '7', position: 'before:43' }[k]) }, { close() {} });
+    await flush();
+    const mv = ctx.apiCalls.filter((c) => c.path === '/cards/42/move' && c.opts && c.opts.method === 'POST')[0];
+    assert(mv !== undefined && mv.opts.json.columnId === 7 && mv.opts.json.beforeCardId === 43 && mv.opts.json.afterCardId === null, 'FM-CB-01 AC-4: Move submit carries beforeCardId, not after, got ' + JSON.stringify(mv && mv.opts.json));
+  }
+
+  {
+    // D-LANE-3: the post-PATCH revision threads into the assignees PUT.
+    boardRole = 'owner';
+    const picker = { selected: [{ id: 'alice', label: 'Alice' }], cfg: null };
+    const ctx = await boot([], [], picker, { board: twoCols() });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    findByText(ctx.dialogs[ctx.dialogs.length - 1].api.body, 'Edit card').fire('click');
+    await flush();
+    const editCfg = ctx.dialogs[ctx.dialogs.length - 1].cfg;
+    picker.selected = [{ id: 'alice', label: 'Alice' }, { id: 'bob', label: 'Bob' }];
+    await editCfg.onSubmit({ get: (k) => ({ title: 'Renamed card' }[k] || null) });
+    await flush();
+    const put = ctx.apiCalls.filter((c) => c.path === '/cards/42/assignees' && c.opts && c.opts.method === 'PUT')[0];
+    assert(put !== undefined && put.opts.json.expectedRevision === 4, 'D-LANE-3: assignees PUT carries the post-PATCH revision 4, got ' + JSON.stringify(put && put.opts.json));
+  }
+
+  {
+    // Archive asks for confirmation once and sends the CAS token.
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    findByText(ctx.dialogs[ctx.dialogs.length - 1].api.body, 'Archive card').fire('click');
+    await flush();
+    assert(ctx.confirmCalls.length === 1, 'archive asks for confirmation exactly once, got ' + ctx.confirmCalls.length);
+    const del = ctx.apiCalls.filter((c) => c.path === '/cards/42' && c.opts && c.opts.method === 'DELETE')[0];
+    assert(del !== undefined && del.opts.json.expectedRevision === 3, 'archive DELETE carries expectedRevision=3, got ' + JSON.stringify(del && del.opts.json));
+  }
+
+  {
+    // FM-CB-01 AC-5: the viewer's checkitem checkbox is disabled and PATCHes nothing.
+    boardRole = 'viewer';
+    const calls = [];
+    const ctx = await boot(calls, [], { selected: [], cfg: null }, { board: twoCols() });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    let cb = null;
+    walkAll(ctx.dialogs[0].api.body, (n) => { if (!cb && n.tagName === 'INPUT' && n.getAttribute('type') === 'checkbox') cb = n; });
+    assert(cb !== null && cb.disabled === true, 'FM-CB-01 AC-5: viewer checkitem checkbox is disabled');
+    boardRole = 'owner';
+  }
+
+  {
+    // FM-AW-02 AC-3/AC-4 adversarial: timestamp rendered; deleted column falls back.
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols(), activity: [{ id: 1, verb: 'card_moved', actorUid: 'bob', actorName: 'Bob', payload: { fromColumnId: 999, toColumnId: 7 }, createdAt: '2026-12-21 10:00:00' }] });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    const details = findClass(ctx.dialogs[0].api.body, 'plc-card-history');
+    details.open = true;
+    details.fire('toggle');
+    await flush();
+    const hist = findClass(details, 'plc-card-history__body');
+    assert(hist.textContent.includes('Column #999'), 'FM-AW-02 AC-4: deleted column renders Column #<id>, got ' + JSON.stringify(hist.textContent.slice(0, 200)));
+    let timeEl = null;
+    walkAll(hist, (n) => { if (!timeEl && n.tagName === 'TIME') timeEl = n; });
+    assert(timeEl !== null && timeEl.getAttribute('datetime') === '2026-12-21T10:00:00' && timeEl.textContent.length > 0, 'FM-AW-02 AC-3: history entry renders a localized timestamp');
   }
 }
 

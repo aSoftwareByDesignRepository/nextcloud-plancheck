@@ -133,7 +133,7 @@
 				el('span', { class: 'plc-list-head__count', text: String(g.count) })
 			]);
 			sec.appendChild(head);
-			var list = el('ul', { class: 'plc-attention-list', id: 'plc-overview-group-' + g.key });
+			var list = el('ul', { class: 'plc-attention-list plc-list--plain', id: 'plc-overview-group-' + g.key });
 			(g.cards || []).forEach(function (c) { list.appendChild(cardRow(c)); });
 			sec.appendChild(list);
 			host.appendChild(sec);
@@ -157,7 +157,7 @@
 				el('h3', { class: 'plc-list-head__title', id: 'plc-overview-day-' + String(d.key).replace(/[^a-zA-Z0-9-]/g, '') + '-heading', text: label }),
 				el('span', { class: 'plc-list-head__count', text: d.count + ' ' + t(d.count === 1 ? 'card' : 'cards') })
 			]));
-			var list = el('ul', { class: 'plc-attention-list' });
+			var list = el('ul', { class: 'plc-attention-list plc-list--plain' });
 			(d.cards || []).forEach(function (c) { list.appendChild(cardRow(c)); });
 			sec.appendChild(list);
 			host.appendChild(sec);

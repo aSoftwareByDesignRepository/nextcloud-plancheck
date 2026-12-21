@@ -17,7 +17,7 @@
 		<div class="plc-list-head">
 			<h3 id="plc-attention-heading" class="plc-list-head__title"><?php p($l->t('Needs attention')); ?></h3>
 		</div>
-		<ul id="plc-attention-list" class="plc-attention-list"></ul>
+		<ul id="plc-attention-list" class="plc-attention-list plc-list--plain"></ul>
 		<p id="plc-attention-empty" class="plc-hint" hidden><?php p($l->t('Nothing assigned to you right now.')); ?></p>
 		<p id="plc-attention-more" class="plc-hint" hidden></p>
 		<p id="plc-attention-footer" class="plc-hint" hidden><a id="plc-attention-open-overview" href="<?php p($_['urls']['overview'] ?? '#'); ?>"><?php p($l->t('Open My tasks')); ?></a></p>
