@@ -21,7 +21,7 @@ use OCA\PlanCheck\Service\IconCatalog;
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-add-column-btn" hidden><?php p($l->t('Add column')); ?></button>
  </div>
 
- <p class="plc-hint" id="plc-teacher"<?php if(!empty($_['teacherDismissed'])): ?> hidden<?php endif; ?>><?php p($l->t('Drag cards between columns — or press Enter on a card to move it.')); ?> <button type="button" id="plc-teacher-dismiss" class="plc-btn plc-btn--tertiary"><?php p($l->t('Dismiss')); ?></button></p>
+ <p class="plc-hint" id="plc-teacher"<?php if(!empty($_['teacherDismissed'])): ?> hidden<?php endif; ?>><?php p($l->t('Drag cards between columns — or open a card to move it.')); ?> <button type="button" id="plc-teacher-dismiss" class="plc-btn plc-btn--tertiary"><?php p($l->t('Dismiss')); ?></button></p>
 
  <div id="plc-column-switcher" class="plc-column-switcher" role="group" aria-label="<?php p($l->t('Columns')); ?>" hidden></div>
 
@@ -50,7 +50,7 @@ use OCA\PlanCheck\Service\IconCatalog;
 
   <!-- §3.3.1: JS-rendered icons come from PHP templates via IconCatalog,
        never forked SVG paths in JS. Cloned into icon-only buttons. -->
-  <template data-plc-icon="trash-2"><?php print_unescaped(IconCatalog::render('trash-2')); ?></template>
+  <template data-plc-icon="menu"><?php print_unescaped(IconCatalog::render('menu')); ?></template>
   <template data-plc-icon="calendar"><?php print_unescaped(IconCatalog::render('calendar')); ?></template>
   <template data-plc-icon="check-circle"><?php print_unescaped(IconCatalog::render('check-circle')); ?></template>
   <template data-plc-icon="calendar-clock"><?php print_unescaped(IconCatalog::render('calendar-clock')); ?></template>

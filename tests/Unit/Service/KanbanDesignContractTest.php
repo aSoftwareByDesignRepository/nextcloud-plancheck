@@ -54,7 +54,7 @@ final class KanbanDesignContractTest extends TestCase {
 
 	public function testBoardTemplateIconSet(): void {
 		$tpl = $this->read('templates/board.php');
-		foreach (['trash-2', 'calendar', 'check-circle', 'calendar-clock'] as $name) {
+		foreach (['menu', 'calendar', 'check-circle', 'calendar-clock'] as $name) {
 			self::assertStringContainsString('data-plc-icon="' . $name . '"', $tpl, $name);
 			self::assertStringContainsString("IconCatalog::render('{$name}')", $tpl, $name);
 		}

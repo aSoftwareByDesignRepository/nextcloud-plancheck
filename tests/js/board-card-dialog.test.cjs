@@ -46,6 +46,7 @@ class FakeEl {
     };
   }
   getBoundingClientRect() { return this._rect || { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
+  contains(n) { if (!n) return false; let hit = false; walkAll(this, (x) => { if (x === n) hit = true; }); return hit; }
   setAttribute(k, v) { this.attributes[k] = String(v); }
   getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; }
   removeAttribute(k) { delete this.attributes[k]; }
@@ -153,12 +154,13 @@ const cardFixture = {
     attachmentCount: 2,
     bookedMinutes: 0, assignees: ['alice'], labelIds: [1],
     checkitems: [{ id: 9, title: 'Do thing', isDone: false, position: 1024 }],
-    comments: [{ authorUid: 'bob', body: 'hi' }],
+    comments: [{ id: 1, authorUid: 'bob', body: 'hi' }, { id: 2, authorUid: 'alice', body: 'mine', bodyHtml: '<p>mine</p>' }],
     links: [], attachments: [], role: 'owner', bridgeAvailable: false, ticketAvailable: false,
   },
 };
 
-async function boot(apiCalls, dialogs, pickerState) {
+async function boot(apiCalls, dialogs, pickerState, opts) {
+  opts = opts || {};
   const byId = {};
   IDS.forEach((id) => { const e = new FakeEl('div'); e.id = id; byId[id] = e; });
   const documentStub = {
@@ -178,25 +180,37 @@ async function boot(apiCalls, dialogs, pickerState) {
     activeElement: null,
     title: '',
   };
-  const api = (path, opts) => {
-    apiCalls.push({ path, opts });
-    const m = (opts && opts.method) || 'GET';
-    if (path === '/boards/5/labels') return Promise.resolve({ labels: [{ id: 1, title: 'Bug', colorKey: 'red' }] });
-    if (path === '/boards/5/cards' && m === 'POST') return Promise.resolve({ card: { id: 44, columnId: opts.json.columnId, title: opts.json.title, revision: 1 } });
+  const api = (path, o) => {
+    apiCalls.push({ path, opts: o });
+    const m = (o && o.method) || 'GET';
+    if (path === '/boards/5/labels') return Promise.resolve({ labels: opts.labels || [{ id: 1, title: 'Bug', colorKey: 'red' }] });
+    if (path === '/boards/5/cards' && m === 'POST') return Promise.resolve({ card: { id: 44, columnId: o.json.columnId, title: o.json.title, revision: 1 } });
     if (path === '/boards/5/activity?limit=50') return Promise.resolve({ activity: [] });
     if (path === '/boards/5/guest-tokens') return Promise.resolve({ licensed: false });
-    if (path === '/boards/5' && m === 'GET') return Promise.resolve(Object.assign({}, boardFixture, { board: Object.assign({}, boardFixture.board, { role: boardRole }) }));
-    if (path === '/cards/42' && m === 'GET') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { role: boardRole }) });
+    if (path === '/boards/5' && m === 'GET') {
+      const base = opts.board || boardFixture;
+      return Promise.resolve(Object.assign({}, base, { board: Object.assign({}, base.board, { role: boardRole }) }));
+    }
+    if (/^\/boards\/5\/columns\/\d+$/.test(path) && m === 'PATCH') return opts.columnPatch ? opts.columnPatch(o) : Promise.resolve({ column: { id: 7 } });
+    if (path === '/boards/5/columns/reorder' && m === 'POST') return Promise.resolve({ reordered: true });
+    if (path === '/boards/5/columns/7' && m === 'DELETE') return Promise.resolve({ deleted: true });
+    if (path === '/cards/42/activity' && m === 'GET') {
+      if (typeof opts.activity === 'function') return opts.activity();
+      if (opts.activityError) return Promise.reject(opts.activityError);
+      return Promise.resolve({ activity: opts.activity || [] });
+    }
+    if (path === '/cards/42' && m === 'GET') return Promise.resolve({ card: Object.assign({}, opts.card || cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'DELETE') return Promise.resolve({ archived: true });
     if (path === '/cards/42/restore' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'PATCH') {
-      const upd = Object.assign({}, cardFixture.card, opts.json || {}, { revision: (opts.json && opts.json.expectedRevision ? opts.json.expectedRevision : 3) + 1 });
+      const upd = Object.assign({}, cardFixture.card, o.json || {}, { revision: (o.json && o.json.expectedRevision ? o.json.expectedRevision : 3) + 1 });
       return Promise.resolve({ card: upd });
     }
-    if (path === '/cards/42/assignees' && m === 'PUT') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { revision: 4, assignees: opts.json.assignees }) });
-    if (path === '/cards/42/labels' && m === 'PUT') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { revision: 4, labelIds: opts.json.labelIds }) });
+    if (path === '/cards/42/assignees' && m === 'PUT') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { revision: 4, assignees: o.json.assignees }) });
+    if (path === '/cards/42/labels' && m === 'PUT') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { revision: 4, labelIds: o.json.labelIds }) });
     if (path.indexOf('/cards/42/checkitems/') === 0) return Promise.resolve({ checkitem: { id: 9, isDone: true } });
     if (path === '/cards/42/comments' && m === 'POST') return Promise.resolve({ comment: { id: 1 } });
+    if (path === '/cards/42/comments/2' && m === 'PATCH') return Promise.resolve({ comment: { id: 2 } });
     return Promise.resolve({});
   };
   const PLC = {
@@ -205,10 +219,22 @@ async function boot(apiCalls, dialogs, pickerState) {
       return String(s).replace(/%s/g, () => String(Array.isArray(vars) ? vars[i++] : vars));
     },
     el: makeEl,
+    esc: (v) => String(v === null || v === undefined ? '' : v),
     api,
     appBase: () => 'https://example.test/index.php/apps/plancheck',
     handleError(e) { throw e; },
     debounce: (fn) => fn,
+    fmtDateTime: (s) => String(s || ''),
+    markFieldError(input, msg) {
+      input.setAttribute('aria-invalid', 'true');
+      const err = new FakeEl('p');
+      err.className = 'plc-field-error';
+      err.textContent = msg;
+      err.id = 'plc-field-error-' + (input.name || input.id);
+      if (input.parentNode) input.parentNode.appendChild(err);
+      input.setAttribute('aria-describedby', err.id);
+    },
+    clearFieldError(input) { input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); },
     initPicker: (cfg) => {
       pickerState.cfg = cfg;
       return { getSelected: () => pickerState.selected.slice(), setSelected() {}, clear() {} };
@@ -225,6 +251,7 @@ async function boot(apiCalls, dialogs, pickerState) {
       const api2 = { dialog: dlg, body, close: () => { dlg.open = false; dlg.fire('close'); } };
       dlg._api = api2;
       dialogs.push({ cfg, api: api2 });
+      if (cfg.onOpen) cfg.onOpen(api2);
       return api2;
     },
     confirmDialog: () => Promise.resolve(true),
@@ -232,12 +259,15 @@ async function boot(apiCalls, dialogs, pickerState) {
     toast() {},
     busyGuard: () => ({ tryStart: () => true, end() {} }),
   };
+  const loc = { pathname: '/index.php/apps/plancheck/boards/5', search: opts.search || '', hash: opts.hash || '', href: '' };
+  const historyCalls = opts.historyCalls || [];
   const sandbox = {
     window: null,
     document: documentStub,
     PLC,
-    location: { pathname: '/index.php/apps/plancheck/boards/5', search: '', hash: '', href: '' },
-    history: { replaceState() {} },
+    OC: { getCurrentUser: () => (opts.uid === null ? null : { uid: opts.uid || 'alice' }) },
+    location: loc,
+    history: { replaceState(state, title, url) { if (opts.historyThrows) throw new Error('replaceState denied'); historyCalls.push(url); if (url) { const u = new URL(url, 'http://localhost'); loc.search = u.search; loc.hash = u.hash; } loc.href = url; }, length: 7 },
     URL, URLSearchParams, AbortController, console, FormData,
     setTimeout, clearTimeout, setImmediate,
     innerWidth: 1280,
@@ -251,7 +281,7 @@ async function boot(apiCalls, dialogs, pickerState) {
   vm.createContext(sandbox);
   vm.runInContext(SRC, sandbox, { filename: 'board.js' });
   for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
-  return byId;
+  return { byId, historyCalls, location: loc, sandbox, apiCalls, dialogs };
 }
 
 const flush = async () => { for (let i = 0; i < 8; i++) await new Promise((r) => setImmediate(r)); };
@@ -274,7 +304,7 @@ async function main() {
   const apiCalls = [];
   const dialogs = [];
   const pickerState = { selected: [{ id: 'alice', label: 'alice' }], cfg: null };
-  const byId = await boot(apiCalls, dialogs, pickerState);
+  const byId = (await boot(apiCalls, dialogs, pickerState)).byId;
 
   // board rendered with our card
   const cardNode = findByAttr(byId['plc-board'], 'data-card-id', '42');
@@ -306,6 +336,19 @@ async function main() {
   assert(qaCall !== undefined && qaCall.opts.json.title === 'New thing' && qaCall.opts.json.columnId === 7, 'quick-add POSTs the card, got ' + JSON.stringify(qaCall && qaCall.opts.json));
   const qi2 = byId['plc-board'].querySelector('#plc-quick-add-input');
   assert(qi2 !== null && qi2.value === '', 'composer stays open and clears for the next card');
+
+  // --- Due filter (Trello/Vikunja lesson): "what is late?" must be one click
+  const dueNone = findByText(byId['plc-board-filters'], 'No due date');
+  assert(dueNone !== null, 'due filter pill rendered');
+  if (dueNone) {
+    dueNone.fire('click');
+    await flush();
+    assert(findByAttr(byId['plc-board'], 'data-card-id', '42') === null, 'due filter hides non-matching cards');
+    assert(findByAttr(byId['plc-board'], 'data-card-id', '43') !== null, 'due filter keeps matching cards');
+    findByText(byId['plc-board-filters'], 'No due date').fire('click');
+    await flush();
+    assert(findByAttr(byId['plc-board'], 'data-card-id', '42') !== null, 'clearing the due filter restores cards');
+  }
 
   // open the card → exactly one dialog
   cardNode.fire('click');
@@ -385,6 +428,21 @@ async function main() {
   await flush();
   assert(dialogs.length === 1, 'comment refresh reuses dialog (no stacking), got ' + dialogs.length);
 
+  // --- Jira-style comment depth: own comment edits inline, PATCH carries body
+  const editCommentBtn = findByText(cardApi.body, 'Edit');
+  assert(editCommentBtn !== null, 'Edit action rendered on own comment');
+  editCommentBtn.fire('click');
+  const editTa = findByAttr(cardApi.body, 'aria-label', 'Edit comment');
+  assert(editTa !== null, 'inline comment editor rendered');
+  const editSave = findByText(cardApi.body, 'Save');
+  assert(editSave !== null, 'inline comment Save rendered');
+  editTa.value = 'edited body';
+  const callsBeforeEdit = apiCalls.length;
+  editSave.fire('click');
+  await flush();
+  const editCall = apiCalls.slice(callsBeforeEdit).filter((c) => c.path === '/cards/42/comments/2' && c.opts && c.opts.method === 'PATCH')[0];
+  assert(editCall !== undefined && editCall.opts.json.body === 'edited body', 'comment PATCH carries the new body, got ' + JSON.stringify(editCall && editCall.opts.json));
+
   // --- D-LANE-2: edit dialog opens on top, PATCH carries CAS token
   const editBtn2 = findByText(cardApi.body, 'Edit card');
   editBtn2.fire('click');
@@ -420,6 +478,17 @@ async function main() {
   assert(put && put.opts.json.expectedRevision === 3, 'assignees PUT carries expectedRevision=3, got ' + JSON.stringify(put && put.opts.json));
   assert(put && JSON.stringify(put.opts.json.assignees) === JSON.stringify(['alice', 'bob']), 'assignees PUT sends full set');
 
+  // --- Self-assign toggle: one click, same CAS-protected assignee endpoint
+  const assignBtn = findByText(cardApi.body, 'Assign to me');
+  assert(assignBtn !== null, 'Assign-to-me toggle rendered for a member');
+  assert(assignBtn && assignBtn.getAttribute('aria-pressed') === 'true', 'toggle reflects that alice is already assigned');
+  const callsBeforeAssign = apiCalls.length;
+  if (assignBtn) assignBtn.fire('click');
+  await flush();
+  const selfAssign = apiCalls.slice(callsBeforeAssign).filter((c) => c.path === '/cards/42/assignees' && c.opts && c.opts.method === 'PUT')[0];
+  assert(selfAssign !== undefined, 'self-assign PUT fired');
+  assert(selfAssign && JSON.stringify(selfAssign.opts.json.assignees) === '[]' && selfAssign.opts.json.expectedRevision === 3, 'self-assign sends the full set + CAS token, got ' + JSON.stringify(selfAssign && selfAssign.opts.json));
+
   // close the detail dialog → next openCard opens a fresh one
   cardApi.close();
   cardNode.fire('click');
@@ -428,10 +497,12 @@ async function main() {
 
   // --- Move dialog: a bare confirm must not silently reorder the card.
   // Card A is first in its column, so "At start" (before Card B) is its
-  // current place and must be preselected.
-  const moveBtn = findByText(byId['plc-board'], 'Move');
-  assert(moveBtn !== null, 'Move button rendered on the card');
-  moveBtn.fire('click');
+  // current place and must be preselected. The card face no longer carries
+  // action buttons (FM-CB-01): Move is reached from the detail dialog.
+  const detailApiForMove = dialogs[2].api;
+  const moveCardBtn = findByText(detailApiForMove.body, 'Move card');
+  assert(moveCardBtn !== null, 'Move card rendered in the detail dialog');
+  moveCardBtn.fire('click');
   await flush();
   const moveCfg = dialogs[dialogs.length - 1].cfg;
   const posSel = (function find(root) { let hit = null; walkAll(root, (n) => { if (!hit && n.id === 'plc-move-position') hit = n; }); return hit; })(moveCfg.body);
@@ -480,7 +551,7 @@ async function main() {
   // --- Role-gated chrome: a viewer gets no Add column and no edit chrome.
   boardRole = 'viewer';
   const viewerDialogs = [];
-  const viewerById = await boot([], viewerDialogs, { selected: [], cfg: null });
+  const viewerById = (await boot([], viewerDialogs, { selected: [], cfg: null })).byId;
   assert(viewerById['plc-add-column-btn'].hidden === true, 'viewer does not see Add column (server requires manager)');
   const viewerCard = findByAttr(viewerById['plc-board'], 'data-card-id', '42');
   viewerCard.fire('click');
@@ -489,8 +560,380 @@ async function main() {
   assert(findByText(viewerBody, 'Edit card') === null, 'viewer card dialog hides Edit card');
   assert(findByText(viewerBody, 'Move card') === null, 'viewer card dialog hides Move card');
 
+  await calmBoardSuite();
+
   if (failures === 0) process.stdout.write('board-card-dialog.test.cjs: ALL PASS\n');
   process.exit(failures ? 1 : 0);
+}
+
+function findById(root, id) { let hit = null; walkAll(root, (n) => { if (!hit && n.id === id) hit = n; }); return hit; }
+function findClass(root, cls) { let hit = null; walkAll(root, (n) => { if (hit || !n.className) return; if (String(n.className).split(/\s+/).includes(cls)) hit = n; }); return hit; }
+function findTag(root, tag) { let hit = null; walkAll(root, (n) => { if (!hit && n.tagName === tag) hit = n; }); return hit; }
+function findAction(menu, action) { let hit = null; walkAll(menu, (n) => { if (!hit && n.getAttribute && n.getAttribute('data-column-action') === action) hit = n; }); return hit; }
+function findTrigger(board, colId) { let hit = null; walkAll(board, (n) => { if (!hit && n.getAttribute && n.getAttribute('aria-controls') === 'plc-column-menu-' + colId) hit = n; }); return hit; }
+function countCalls(apiCalls, path, method) { return apiCalls.filter((c) => c.path === path && (!method || (c.opts && c.opts.method) === method)).length; }
+function localStamp(msAgo) { const d = new Date(Date.now() - msAgo); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+const settle = async (n) => { for (let i = 0; i < (n || 30); i++) await new Promise((r) => setImmediate(r)); };
+
+async function calmBoardSuite() {
+  const twoCols = () => ({
+    board: { id: 5, title: 'B', role: 'owner' },
+    columns: [
+      { id: 7, title: 'Col', wipCount: 2, wipLimit: null, isDone: false, position: 1024, cards: [
+        { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: ['alice'], assigneeNames: { alice: 'Alice' }, labelIds: [1], checklist: { done: 0, total: 0 }, updatedAt: localStamp(3600000) },
+        { id: 43, columnId: 7, title: 'Card B', revision: 1, position: 2048, assignees: ['bob'], labelIds: [2], checklist: { done: 0, total: 0 }, updatedAt: localStamp(25 * 3600000) },
+      ] },
+      { id: 8, title: 'Other', wipCount: 0, wipLimit: 3, isDone: true, position: 2048, cards: [] },
+    ],
+    shares: [{ id: 1, ptype: 'user', participantId: 'alice', role: 'editor' }],
+  });
+
+  // ---------- FM-CB-01 card face ----------
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null });
+    const board = ctx.byId['plc-board'];
+    const card = findByAttr(board, 'data-card-id', '42');
+    assert(card !== null, 'FM-CB-01: card rendered');
+    assert(card.getAttribute('aria-haspopup') === 'dialog', 'FM-CB-01: card has aria-haspopup=dialog');
+    assert(findByText(card, 'Move') === null && findByText(card, 'Open') === null, 'FM-CB-01: no Move/Open buttons on the card face');
+    assert(findClass(board, 'plc-card__actions') === null, 'FM-CB-01: .plc-card__actions is gone');
+    card.fire('keydown', { key: 'Enter', target: card, preventDefault() {} });
+    await flush();
+    assert(ctx.dialogs.length === 1 && ctx.dialogs[0].cfg.title === 'Card A', 'FM-CB-01: Enter opens the detail dialog titled by the card');
+    ctx.dialogs[0].api.close(); ctx.dialogs.length = 0;
+    let prevented = false;
+    card.fire('keydown', { key: ' ', target: card, preventDefault() { prevented = true; } });
+    await flush();
+    assert(ctx.dialogs.length === 1, 'FM-CB-01: Space opens the detail dialog');
+    assert(prevented, 'FM-CB-01: Space default (scroll) is prevented');
+    ctx.dialogs[0].api.close(); ctx.dialogs.length = 0;
+    card.fire('keydown', { key: 'Enter', target: new FakeEl('button'), preventDefault() {} });
+    await flush();
+    assert(ctx.dialogs.length === 0, 'FM-CB-01: keydown from an inner control is not hijacked');
+  }
+
+  // ---------- FM-CB-02 column menu + settings ----------
+  {
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+    const board = ctx.byId['plc-board'];
+    let triggers = [];
+    walkAll(board, (n) => { if (n.className && String(n.className).split(/\s+/).includes('plc-column__menu-trigger')) triggers.push(n); });
+    assert(triggers.length === 2, 'FM-CB-02: exactly one trigger per column, got ' + triggers.length);
+    let standalone = 0;
+    walkAll(board, (n) => { if (n.tagName === 'BUTTON' && /Move column|Delete column/.test(n.getAttribute('aria-label') || '')) standalone += 1; });
+    assert(standalone === 0, 'FM-CB-02: zero standalone move/delete buttons, got ' + standalone);
+    const t0 = findTrigger(board, 7);
+    assert(t0 && t0.getAttribute('aria-expanded') === 'false' && t0.getAttribute('aria-haspopup') === 'true', 'FM-CB-02: trigger ARIA wiring (expanded=false, haspopup=true)');
+    t0.fire('click', { stopPropagation() {}, target: t0 });
+    const menu = findById(board, 'plc-column-menu-7');
+    assert(menu !== null && menu.hidden === false, 'FM-CB-02: trigger opens the menu');
+    assert(t0.getAttribute('aria-expanded') === 'true', 'FM-CB-02: aria-expanded flips to true');
+    const items = [];
+    walkAll(menu, (n) => { if (n.tagName === 'BUTTON') items.push(n); });
+    assert(items.map((b) => b.getAttribute('data-column-action')).join(',') === 'settings,left,right,delete', 'FM-CB-02: items in spec order, got ' + items.map((b) => b.getAttribute('data-column-action')).join(','));
+    assert(items[1].disabled === true && items[2].disabled !== true, 'FM-CB-02: move-left disabled on first column');
+
+    // settings: title-only PATCH
+    items[0].fire('click');
+    await flush();
+    const cfg = ctx.dialogs[ctx.dialogs.length - 1].cfg;
+    assert(cfg.title === 'Column settings: Col', 'FM-CB-02: settings dialog title, got ' + JSON.stringify(cfg.title));
+    const titleInput = findById(cfg.body, 'plc-column-settings-title');
+    const wipInput = findById(cfg.body, 'plc-column-settings-wip');
+    const doneInput = findById(cfg.body, 'plc-column-settings-done');
+    assert(titleInput !== null && wipInput !== null && doneInput !== null, 'FM-CB-02: settings fields rendered');
+    assert(titleInput.value === 'Col' && wipInput.value === '' && doneInput.checked === false, 'FM-CB-02: fields prefilled from the column');
+    let before = ctx.apiCalls.length;
+    await cfg.onSubmit();
+    assert(ctx.apiCalls.length === before, 'FM-CB-02: unchanged settings fire no request');
+    titleInput.value = 'Doing now';
+    before = ctx.apiCalls.length;
+    await cfg.onSubmit();
+    let patch = ctx.apiCalls.slice(before).filter((c) => c.path === '/boards/5/columns/7' && c.opts.method === 'PATCH')[0];
+    assert(patch && JSON.stringify(patch.opts.json) === JSON.stringify({ title: 'Doing now' }), 'FM-CB-02: title-only PATCH, got ' + JSON.stringify(patch && patch.opts.json));
+
+    // settings on column 8: WIP set / clear / done toggle
+    const t1 = findTrigger(board, 8);
+    t1.fire('click', { stopPropagation() {}, target: t1 });
+    findAction(findById(board, 'plc-column-menu-8'), 'settings').fire('click');
+    await flush();
+    const cfg8 = ctx.dialogs[ctx.dialogs.length - 1].cfg;
+    const wip8 = findById(cfg8.body, 'plc-column-settings-wip');
+    const done8 = findById(cfg8.body, 'plc-column-settings-done');
+    assert(wip8.value === '3', 'FM-CB-02: WIP prefilled from the column');
+    wip8.value = '';
+    before = ctx.apiCalls.length;
+    await cfg8.onSubmit();
+    patch = ctx.apiCalls.slice(before).filter((c) => c.path === '/boards/5/columns/8' && c.opts.method === 'PATCH')[0];
+    assert(patch && patch.opts.json.wipLimit === null && 'wipLimit' in patch.opts.json, 'FM-CB-02: clearing WIP sends wipLimit:null with the key present, got ' + JSON.stringify(patch && patch.opts.json));
+    wip8.value = '5';
+    before = ctx.apiCalls.length;
+    await cfg8.onSubmit();
+    patch = ctx.apiCalls.slice(before).filter((c) => c.path === '/boards/5/columns/8' && c.opts.method === 'PATCH')[0];
+    assert(patch && patch.opts.json.wipLimit === 5, 'FM-CB-02: WIP set sends wipLimit:5, got ' + JSON.stringify(patch && patch.opts.json));
+    done8.checked = false; // fixture column is done=true → toggling off is a change
+    before = ctx.apiCalls.length;
+    await cfg8.onSubmit();
+    patch = ctx.apiCalls.slice(before).filter((c) => c.path === '/boards/5/columns/8' && c.opts.method === 'PATCH')[0];
+    assert(patch && patch.opts.json.isDone === false, 'FM-CB-02: done toggle sends isDone, got ' + JSON.stringify(patch && patch.opts.json));
+
+    // invalid WIP blocks the request and associates the inline error
+    const t0b = findTrigger(board, 7);
+    t0b.fire('click', { stopPropagation() {}, target: t0b });
+    findAction(findById(board, 'plc-column-menu-7'), 'settings').fire('click');
+    await flush();
+    const cfgv = ctx.dialogs[ctx.dialogs.length - 1].cfg;
+    const wipv = findById(cfgv.body, 'plc-column-settings-wip');
+    wipv.value = '0';
+    before = ctx.apiCalls.length;
+    await cfgv.onSubmit();
+    assert(ctx.apiCalls.length === before, 'FM-CB-02: WIP 0 blocks the request');
+    const err = findClass(cfgv.body, 'plc-field-error');
+    assert(err !== null && err.textContent === 'WIP limit must be 1 or more.', 'FM-CB-02: inline WIP error text, got ' + (err && err.textContent));
+    assert(wipv.getAttribute('aria-describedby') === err.id, 'FM-CB-02: WIP error associated via aria-describedby');
+
+    // server 422 mapping keeps the dialog open with the mapped message
+    const ctx422 = await boot([], [], { selected: [], cfg: null }, { board: twoCols(), columnPatch: () => Promise.reject(Object.assign(new Error('nope'), { fields: { wip_limit: 'wip_invalid' } })) });
+    const b422 = ctx422.byId['plc-board'];
+    const tr422 = findTrigger(b422, 8);
+    tr422.fire('click', { stopPropagation() {}, target: tr422 });
+    findAction(findById(b422, 'plc-column-menu-8'), 'settings').fire('click');
+    await flush();
+    const cfg422 = ctx422.dialogs[ctx422.dialogs.length - 1].cfg;
+    const wip422 = findById(cfg422.body, 'plc-column-settings-wip');
+    wip422.value = '9';
+    const kept = await cfg422.onSubmit();
+    assert(kept === false, 'FM-CB-02: server 422 keeps the dialog open');
+    const err422 = findClass(cfg422.body, 'plc-field-error');
+    assert(err422 !== null && err422.textContent === 'WIP limit must be 1 or more.', 'FM-CB-02: server wip_invalid mapped to the inline message');
+
+    // delete reuses the destination dialog
+    const td = findTrigger(board, 7);
+    td.fire('click', { stopPropagation() {}, target: td });
+    findAction(findById(board, 'plc-column-menu-7'), 'delete').fire('click');
+    await flush();
+    const delCfg = ctx.dialogs[ctx.dialogs.length - 1].cfg;
+    assert(delCfg.title === 'Delete column: Col', 'FM-CB-02: delete opens the existing destination dialog, got ' + JSON.stringify(delCfg.title));
+    const fd = new FormData(); fd.set('destinationColumnId', '8');
+    before = ctx.apiCalls.length;
+    await delCfg.onSubmit(fd);
+    const del = ctx.apiCalls.slice(before).filter((c) => c.path === '/boards/5/columns/7' && c.opts.method === 'DELETE')[0];
+    assert(del && del.opts.json.destinationColumnId === 8, 'FM-CB-02: delete sends the destination, got ' + JSON.stringify(del && del.opts.json));
+
+    // reorder sends the full id list
+    const tri = findTrigger(board, 7);
+    tri.fire('click', { stopPropagation() {}, target: tri });
+    findAction(findById(board, 'plc-column-menu-7'), 'right').fire('click');
+    await flush();
+    const reorder = ctx.apiCalls.filter((c) => c.path === '/boards/5/columns/reorder')[0];
+    assert(reorder && JSON.stringify(reorder.opts.json.columnIds) === '[8,7]', 'FM-CB-02: reorder sends the full id list in the new order, got ' + JSON.stringify(reorder && reorder.opts.json));
+
+    // editor/viewer: no trigger at all
+    for (const role of ['editor', 'viewer']) {
+      boardRole = role;
+      const rctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+      let any = 0;
+      walkAll(rctx.byId['plc-board'], (n) => { if (n.className && String(n.className).split(/\s+/).includes('plc-column__menu-trigger')) any += 1; });
+      assert(any === 0, 'FM-CB-02: no menu trigger for ' + role);
+    }
+    boardRole = 'owner';
+  }
+
+  // ---------- FM-CB-03 + FM-AW-01 filters ----------
+  {
+    const labels = [{ id: 1, title: 'Bug', colorKey: 'red' }, { id: 2, title: 'Feature', colorKey: 'blue' }];
+    const boardWithCards = () => ({
+      board: { id: 5, title: 'B', role: 'owner' },
+      columns: [
+        { id: 7, title: 'Col', wipCount: 3, wipLimit: null, isDone: false, position: 1024, cards: [
+          { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: ['alice'], labelIds: [1], checklist: { done: 0, total: 0 }, updatedAt: localStamp(3600000) },
+          { id: 43, columnId: 7, title: 'Card B', revision: 1, position: 2048, assignees: ['bob'], labelIds: [2], checklist: { done: 0, total: 0 }, updatedAt: localStamp(25 * 3600000) },
+          { id: 45, columnId: 7, title: 'Card C', revision: 1, position: 3072, assignees: [], labelIds: [], checklist: { done: 0, total: 0 } },
+        ] },
+        { id: 8, title: 'Empty', wipCount: 0, wipLimit: null, isDone: false, position: 2048, cards: [] },
+      ],
+      shares: [{ id: 1, ptype: 'user', participantId: 'alice', role: 'editor' }],
+    });
+    const open = async (opts) => { const ctx = await boot([], [], { selected: [], cfg: null }, Object.assign({ board: boardWithCards(), labels }, opts || {})); await settle(); return ctx; };
+    const pressed = (ctx, kind, val) => { let hit = null; walkAll(ctx.byId['plc-board-filters'], (n) => { if (!hit && n.getAttribute && n.getAttribute('data-filter-kind') === kind && n.getAttribute('data-filter-value') === val) hit = n; }); return hit && hit.getAttribute('aria-pressed') === 'true'; };
+
+    // AC-1: fl from the URL restores the pressed pill and the same cards
+    let ctx = await open({ search: '?fl=1' });
+    assert(pressed(ctx, 'label', '1'), 'FM-CB-03: fl=1 restores the pressed label pill');
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') !== null && findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') === null, 'FM-CB-03: fl=1 filters the board');
+    assert(ctx.byId['plc-filter-count'].textContent === 'Showing 1 of 3 cards', 'FM-CB-03: count reflects the filtered set, got ' + JSON.stringify(ctx.byId['plc-filter-count'].textContent));
+
+    // AC-3: stale id is pruned, URL rewritten, full board renders
+    ctx = await open({ search: '?fl=999999' });
+    assert(!pressed(ctx, 'label', '999999'), 'FM-CB-03: stale label id applies no filter');
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') !== null, 'FM-CB-03: stale id does not hide the board');
+    assert(ctx.historyCalls.length && !/fl=/.test(ctx.historyCalls[ctx.historyCalls.length - 1]), 'FM-CB-03: stale fl removed from the URL, got ' + JSON.stringify(ctx.historyCalls.slice(-1)));
+
+    // unknown due bucket dropped
+    ctx = await open({ search: '?fd=bogus' });
+    assert(!/fd=/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-CB-03: unknown due bucket pruned from the URL');
+
+    // AC-2: two labels selected in order 2 then 1 → fl=1,2
+    ctx = await open();
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'label' && n.getAttribute('data-filter-value') === '2') n.fire('click'); });
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'label' && n.getAttribute('data-filter-value') === '1') n.fire('click'); });
+    await flush();
+    assert(/[?&]fl=1%2C2|[?&]fl=1,2/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-CB-03: fl is sorted and unique, got ' + JSON.stringify(ctx.historyCalls.slice(-1)));
+
+    // AC-4: Clear keeps other params
+    ctx = await open({ search: '?foo=bar&fl=1' });
+    ctx.byId['plc-clear-filters'].fire('click');
+    await flush();
+    assert(/foo=bar/.test(ctx.historyCalls[ctx.historyCalls.length - 1]) && !/fl=/.test(ctx.historyCalls[ctx.historyCalls.length - 1]), 'FM-CB-03: Clear keeps foo=bar and removes fl, got ' + JSON.stringify(ctx.historyCalls.slice(-1)));
+
+    // FM-AW-01 AC-1/2/3/4: quick filters
+    ctx = await open();
+    assert(pressed(ctx, 'quick', 'mine') === false && pressed(ctx, 'quick', 'recent') === false, 'FM-AW-01: quick filters default off');
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'mine') n.fire('click'); });
+    await flush();
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') !== null && findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') === null && findByAttr(ctx.byId['plc-board'], 'data-card-id', '45') === null, 'FM-AW-01: mine shows only my cards');
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'recent') n.fire('click'); });
+    await flush();
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '45') === null, 'FM-AW-01: recent alone still excludes a card without updatedAt');
+    assert(/fq=mine(,|%2C)recent|fq=recent(,|%2C)mine/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-AW-01: fq serialized sorted, got ' + JSON.stringify(ctx.historyCalls.slice(-1)));
+
+    // quick toggles issue zero API requests
+    const before = ctx.apiCalls.length;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'recent') n.fire('click'); });
+    await flush();
+    assert(ctx.apiCalls.length === before, 'FM-AW-01: quick pill toggles issue zero API requests');
+
+    // AC-5: fq from URL restores both pills
+    ctx = await open({ search: '?fq=mine,recent' });
+    assert(pressed(ctx, 'quick', 'mine') && pressed(ctx, 'quick', 'recent'), 'FM-AW-01: fq=mine,recent restores both pills');
+    // AC-6: no uid → mine (and bogus) dropped, fq removed
+    ctx = await open({ search: '?fq=mine,bogus', uid: null });
+    assert(!pressed(ctx, 'quick', 'mine') && !pressed(ctx, 'quick', 'recent'), 'FM-AW-01: fq pruned with no uid');
+    assert(!/fq=/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-AW-01: fq removed from the URL');
+
+    // AC-7: filtered-empty copy vs truly empty copy
+    ctx = await open();
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'label' && n.getAttribute('data-filter-value') === '2') n.fire('click'); });
+    await flush();
+    let emptyText = null;
+    walkAll(ctx.byId['plc-board'], (n) => { if (!emptyText && n.className && String(n.className).includes('plc-column__empty')) emptyText = n.textContent; });
+    assert(emptyText === 'No cards match these filters.', 'FM-AW-01: filtered-empty copy, got ' + JSON.stringify(emptyText));
+    ctx = await open();
+    walkAll(ctx.byId['plc-board'], (n) => { if (!emptyText || true) { if (n.className && String(n.className).includes('plc-column__empty')) emptyText = n.textContent; } });
+    assert(emptyText === 'Drop a card here, or add one.', 'FM-CB-04: truly-empty copy, got ' + JSON.stringify(emptyText));
+  }
+
+  // ---------- FM-AW-02 card history ----------
+  {
+    const activityFixture = [
+      { id: 5, verb: 'card_moved', actorUid: 'bob', actorName: 'Bob', payload: { fromColumnId: 8, toColumnId: 7, position: 2, revision: 3 }, createdAt: '2026-12-21 10:00:00' },
+      { id: 4, verb: 'card_updated', actorUid: 'alice', actorName: 'Alice', payload: { fields: ['due_at', 'title', 'weird_field'], revision: 2 }, createdAt: '2026-12-21 09:30:00' },
+      { id: 3, verb: 'card_assignees_changed', actorUid: 'alice', actorName: 'Alice', payload: { added: ['alice'], removed: ['ghost'] }, createdAt: '2026-12-21 09:00:00' },
+      { id: 2, verb: 'comment_added', actorUid: 'alice', actorName: 'Alice', payload: { commentId: 9 }, createdAt: '2026-12-21 08:00:00' },
+      { id: 1, verb: 'foo_bar', actorUid: 'carol', actorName: 'Carol', payload: { secret: 'x' }, createdAt: '2026-12-21 07:00:00' },
+      { id: 0, verb: 'attachment_added', actorUid: 'bob', actorName: 'Bob', payload: { attachmentId: 3, displayName: 'report.pdf' }, createdAt: '2026-12-21 06:00:00' },
+      { id: -1, verb: 'time_booked', actorUid: 'bob', actorName: 'Bob', payload: { projectId: 1, durationMinutes: 30, sourceKey: 'sk', pcTimeEntryId: 7 }, createdAt: '2026-12-21 05:00:00' },
+      { id: -2, verb: 'wip_limit_breached', actorUid: 'bob', actorName: 'Bob', payload: { columnId: 7, limit: 2, count: 3 }, createdAt: '2026-12-21 04:00:00' },
+    ];
+    const openCardAndHistory = async (opts) => {
+      const ctx = await boot([], [], { selected: [], cfg: null }, Object.assign({ board: twoCols() }, opts || {}));
+      const card = findByAttr(ctx.byId['plc-board'], 'data-card-id', '42');
+      card.fire('click');
+      await flush();
+      const body = ctx.dialogs[0].api.body;
+      const details = findTag(body, 'DETAILS');
+      return { ctx, body, details };
+    };
+
+    const { ctx, body, details } = await openCardAndHistory({ activity: activityFixture });
+    assert(details !== null && details.open !== true, 'FM-AW-02: History is collapsed when the card opens');
+    assert(countCalls(ctx.apiCalls, '/cards/42/activity') === 0, 'FM-AW-02: no activity request before expanding');
+    details.open = true; details.fire('toggle');
+    await flush();
+    assert(countCalls(ctx.apiCalls, '/cards/42/activity') === 1, 'FM-AW-02: expanding makes exactly one GET');
+    const histBody = findClass(details, 'plc-card-history__body');
+    const text = histBody.textContent;
+    assert(text.includes('Moved from Other to Col'), 'FM-AW-02: card_moved resolves column titles, got ' + JSON.stringify(text.slice(0, 300)));
+    assert(text.includes('Updated: Due, Title, Weird field'), 'FM-AW-02: card_updated maps fields + humanizes unknown, got ' + JSON.stringify(text.slice(0, 300)));
+    assert(text.includes('Added Alice') && text.includes('Removed ghost'), 'FM-AW-02: assignee names resolve, unknown uid stays verbatim');
+    assert(text.includes('Foo bar') && !text.includes('foo_bar'), 'FM-AW-02: unknown verb humanized');
+    assert(text.includes('Added attachment: report.pdf'), 'FM-AW-02: attachment detail');
+    assert(text.includes('Booked 30 min'), 'FM-AW-02: time_booked detail');
+    assert(text.includes('WIP limit exceeded (3/2)'), 'FM-AW-02: wip breach detail');
+    assert(!text.includes('Commented'), 'FM-AW-02: comment events excluded from History');
+    ['"sourceKey"', '"pcTimeEntryId"', '"fromColumnId"', '"payload"', 'sourceKey', 'pcTimeEntryId', 'fromColumnId'].forEach((m) => assert(!body.textContent.includes(m), 'FM-AW-02: forbidden payload marker not rendered: ' + m));
+    // cached for the dialog lifetime: collapse + expand again → no second fetch
+    details.open = false; details.fire('toggle');
+    details.open = true; details.fire('toggle');
+    await flush();
+    assert(countCalls(ctx.apiCalls, '/cards/42/activity') === 1, 'FM-AW-02: a second expand does not refetch (cached)');
+
+    // double expand while the first request is in flight → still one fetch
+    const { ctx: ctxDouble, details: d2 } = await openCardAndHistory({ activity: activityFixture });
+    d2.open = true; d2.fire('toggle'); d2.fire('toggle');
+    await flush();
+    assert(countCalls(ctxDouble.apiCalls, '/cards/42/activity') === 1, 'FM-AW-02: double expand does not double-fetch');
+
+    // empty + error/retry
+    let e = await openCardAndHistory({ activity: [] });
+    e.details.open = true; e.details.fire('toggle'); await flush();
+    assert(findClass(e.details, 'plc-card-history__body').textContent.includes('No changes yet.'), 'FM-AW-02: empty state');
+    let n = 0;
+    e = await openCardAndHistory({ activity: () => { n += 1; return n === 1 ? Promise.reject(new Error('boom')) : Promise.resolve({ activity: [activityFixture[0]] }); } });
+    e.details.open = true; e.details.fire('toggle'); await flush();
+    const errHost = findClass(e.details, 'plc-card-history__body');
+    assert(errHost.textContent.includes('Could not load history.'), 'FM-AW-02: error state');
+    findByText(errHost, 'Try again').fire('click');
+    await flush();
+    assert(n === 2 && errHost.textContent.includes('Moved from Other to Col'), 'FM-AW-02: Try again refetches and can succeed');
+
+    // 200-cap hint
+    const cap = Array.from({ length: 200 }, (_, i) => ({ id: i, verb: 'foo_bar', actorUid: 'a', actorName: 'A', payload: {}, createdAt: '2026-12-21 07:00:00' }));
+    e = await openCardAndHistory({ activity: cap });
+    e.details.open = true; e.details.fire('toggle'); await flush();
+    assert(findClass(e.details, 'plc-card-history__body').textContent.includes('Showing the latest 200 changes.'), 'FM-AW-02: cap hint at 200 entries');
+
+    // viewer still gets History (BQ-AW-2 recommendation)
+    boardRole = 'viewer';
+    const v = await openCardAndHistory({ activity: [] });
+    assert(v.details !== null, 'FM-AW-02: viewer sees the History section');
+    boardRole = 'owner';
+  }
+
+  // ---------- FM-CB-03 failure mode: replaceState throws ----------
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { historyThrows: true });
+    let pill = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (!pill && n.getAttribute && n.getAttribute('data-filter-kind') === 'due') pill = n; });
+    const target = pill.getAttribute('data-filter-value');
+    pill.fire('click');
+    await flush();
+    let pressed = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'due' && n.getAttribute('data-filter-value') === target) pressed = n.getAttribute('aria-pressed'); });
+    assert(pressed === 'true' && ctx.historyCalls.length === 0, 'FM-CB-03: a throwing replaceState keeps the filter in memory (pressed=' + pressed + ', historyCalls=' + ctx.historyCalls.length + ')');
+  }
+
+  // ---------- URL parsing hardening (adversarial) ----------
+  {
+    let ctx = await boot([], [], { selected: [], cfg: null }, { search: '?fa=__proto__' });
+    await settle();
+    const assigneeStates = [];
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'assignee') assigneeStates.push(n.getAttribute('aria-pressed')); });
+    assert(assigneeStates.every((v) => v !== 'true'), 'FM-CB-03: __proto__ is not a known assignee (prototype-safe pruning)');
+    assert(!/fa=/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-CB-03: __proto__ pruned from the URL');
+    ctx = await boot([], [], { selected: [], cfg: null }, { search: '?fq=mine,mine' });
+    await settle();
+    let quick = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (!quick && n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'mine') quick = n; });
+    quick.fire('click');
+    await flush();
+    const quickStates = [];
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'quick') quickStates.push([n.getAttribute('data-filter-value'), n.getAttribute('aria-pressed')]); });
+    let pressedQuick = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'mine') pressedQuick = n.getAttribute('aria-pressed'); });
+    assert(pressedQuick === 'false', 'FM-AW-01: duplicate URL values are deduped so one click clears the pill, got ' + pressedQuick + ' ' + JSON.stringify(quickStates));
+  }
 }
 
 main().catch((e) => { process.stderr.write('HARNESS ERROR: ' + (e && e.stack || e) + '\n'); process.exit(1); });

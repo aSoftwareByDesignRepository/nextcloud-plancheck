@@ -1,19 +1,106 @@
 (function(){'use strict'; if(!window.PLC) return; var t=PLC.t, api=PLC.api, el=PLC.el;
-var boardId=null, boardData=null, labels=[], moveCard=null, shown={}, filterLabels=[], filterAssignees=[], deleteColumn=null, labelsPromise=null, quickAddColumn=null;
+var boardId=null, boardData=null, labels=[], moveCard=null, shown={}, filterLabels=[], filterAssignees=[], filterDue=[], filterQuick=[], deleteColumn=null, labelsPromise=null, quickAddColumn=null;
+/* Column menu + moved-card pulse state. `columnMenuFor` deliberately lives
+   outside the DOM: drawBoard() rebuilds every column and the spec requires
+   an open menu to survive the re-render (FM-CB-02 failure mode). */
+var columnMenuFor=null, movedCardId=null;
+/* URL-synced filter state (FM-CB-03/FM-AW-01). Values parsed from the URL
+   are applied only once the data they refer to exists, so a stale id can
+   never hide the whole board before it is pruned. */
+var pendingUrlFilters=null;
 var mobileMq=window.matchMedia('(max-width: 768px)'), mobileColumn=0, guestPlainToken=null;
 function qs(s){return document.querySelector(s);}
+function currentUid(){ try{ return (window.OC&&OC.getCurrentUser&&OC.getCurrentUser().uid)||''; }catch(e){ return ''; } }
+function insertAtCaret(node,text){ var s=node.selectionStart==null?node.value.length:node.selectionStart; var e=node.selectionEnd==null?s:node.selectionEnd; var v=node.value; node.value=v.slice(0,s)+text+v.slice(e); var p=s+text.length; try{ node.selectionStart=node.selectionEnd=p; }catch(err){} node.focus(); node.dispatchEvent(new Event('input',{bubbles:true})); }
 function boardFromUrl(){ var m=location.pathname.match(/boards\/(\d+)/); return m?parseInt(m[1],10):null; }
 function announce(msg){ var r=document.getElementById('plc-live-region'); if(r) r.textContent=msg; }
 function confirmDialog(text,cb){ PLC.confirmDialog(t('Confirm'),text,{confirmLabel:t('Confirm')}).then(function(ok){ if(ok) cb(); }); }
-function cardVisible(c){ return (!filterLabels.length||(c.labelIds||[]).some(function(id){ return filterLabels.indexOf(String(id))>=0; })) && (!filterAssignees.length||(c.assignees||[]).some(function(u){ return filterAssignees.indexOf(u)>=0; })); }
+function dueBucket(c){ if(!c.dueAt) return 'none'; var d=new Date(String(c.dueAt).slice(0,10)+'T00:00:00'); if(isNaN(d.getTime())) return 'none'; var n=new Date(), today=new Date(n.getFullYear(),n.getMonth(),n.getDate()); var diff=Math.round((d-today)/86400000); if(diff<0) return 'overdue'; if(diff===0) return 'today'; if(diff<=7) return 'week'; return 'later'; }
+function dueMatches(c){ if(!filterDue.length) return true; var b=dueBucket(c); return filterDue.some(function(f){ return f===b||(f==='week'&&b==='today'); }); }
+function isRecent(c){ var ts=Date.parse(String(c.updatedAt||'').replace(' ','T')); return !isNaN(ts)&&ts>=Date.now()-86400000; }
+function quickMatches(c){ if(!filterQuick.length) return true; var uid=currentUid(); return filterQuick.some(function(f){ if(f==='mine') return uid!=='' && (c.assignees||[]).indexOf(uid)>=0; if(f==='recent') return isRecent(c); return false; }); }
+function cardVisible(c){ return (!filterLabels.length||(c.labelIds||[]).some(function(id){ return filterLabels.indexOf(String(id))>=0; })) && (!filterAssignees.length||(c.assignees||[]).some(function(u){ return filterAssignees.indexOf(u)>=0; })) && dueMatches(c) && quickMatches(c); }
+function filterActive(){ return !!(filterLabels.length||filterAssignees.length||filterDue.length||filterQuick.length); }
 function allCardsFlat(){ var out=[]; (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ out.push(c); }); }); return out; }
 function updateFilterCount(){
  var countEl=qs('#plc-filter-count'); var clearBtn=qs('#plc-clear-filters');
  var flat=allCardsFlat(); var vis=flat.filter(cardVisible).length;
- if(countEl) countEl.textContent=(filterLabels.length||filterAssignees.length)?t('Showing %s of %s cards',[vis,flat.length]):'';
- if(clearBtn) clearBtn.hidden=!(filterLabels.length||filterAssignees.length);
+ if(countEl) countEl.textContent=filterActive()?t('Showing %s of %s cards',[vis,flat.length]):'';
+ if(clearBtn) clearBtn.hidden=!filterActive();
+}
+/* ---- URL-synced filters (FM-CB-03, extended by FM-AW-01) ----
+   fl = label ids · fa = assignee uids · fd = due buckets · fq = quick
+   tokens. Values are sorted, deduplicated and comma-joined through
+   URLSearchParams; every other param and the #hash are preserved.
+   The URL is display state only: it is never sent to the server and its
+   values only ever reach the DOM as text. */
+var DUE_BUCKETS=['overdue','today','week','none'];
+var QUICK_FILTERS=['mine','recent'];
+function filterCompare(a,b){ var na=/^\d+$/.test(a), nb=/^\d+$/.test(b); if(na&&nb) return parseInt(a,10)-parseInt(b,10); return a<b?-1:(a>b?1:0); }
+function sortedUnique(arr){ var seen=Object.create(null),out=[]; (arr||[]).forEach(function(v){ v=String(v); if(v!==''&&!seen[v]){ seen[v]=1; out.push(v); } }); return out.sort(filterCompare); }
+function readFilterParams(){
+ var params=new URLSearchParams(location.search);
+ function list(k){ var v=params.get(k); return v?v.split(',').map(function(s){ return s.trim(); }).filter(Boolean):[]; }
+ return { fl:list('fl'), fa:list('fa'), fd:list('fd'), fq:list('fq') };
+}
+function writeFilterUrl(){
+ if(pendingUrlFilters) return; // wait until parsed values are pruned/applied
+ try{
+  var params=new URLSearchParams(location.search);
+  function set(key,arr){ var v=sortedUnique(arr); if(v.length) params.set(key,v.join(',')); else params.delete(key); }
+  set('fl',filterLabels); set('fa',filterAssignees); set('fd',filterDue); set('fq',filterQuick);
+  var query=params.toString();
+  history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);
+ }catch(e){ /* sandboxed frames may forbid replaceState: keep in-memory state */ }
+}
+function initFiltersFromUrl(){
+ var p=readFilterParams();
+ filterLabels=[]; filterAssignees=[];
+ filterDue=sortedUnique(p.fd.filter(function(v){ return DUE_BUCKETS.indexOf(v)>=0; }));
+ filterQuick=sortedUnique(p.fq.filter(function(v){ return QUICK_FILTERS.indexOf(v)>=0 && (v!=='mine'||currentUid()!==''); }));
+ pendingUrlFilters={ fl:sortedUnique(p.fl.filter(function(v){ return /^\d+$/.test(v); })), fa:sortedUnique(p.fa) };
+}
+function maybeSettleUrlFilters(){
+ if(!pendingUrlFilters||pendingUrlFilters.fl!==null||pendingUrlFilters.fa!==null) return;
+ pendingUrlFilters=null;
+ writeFilterUrl();
+}
+/* Data can change under an active filter (label deleted, share removed,
+   user unassigned/archived): prune against the CURRENT board so a filter
+   never points at something the board no longer knows. */
+function pruneFilters(){
+ if(pendingUrlFilters||!boardData) return;
+ var knownL=Object.create(null); labels.forEach(function(l){ knownL[String(l.id)]=1; });
+ var knownU=Object.create(null);
+ (boardData.shares||[]).forEach(function(s){ if(s.ptype==='user') knownU[s.participantId]=1; });
+ allCardsFlat().forEach(function(c){ (c.assignees||[]).forEach(function(u){ knownU[u]=1; }); });
+ var before=sortedUnique(filterLabels).join(',')+'|'+sortedUnique(filterAssignees).join(',');
+ filterLabels=filterLabels.filter(function(id){ return knownL[String(id)]; });
+ filterAssignees=filterAssignees.filter(function(u){ return knownU[u]; });
+ if(before!==sortedUnique(filterLabels).join(',')+'|'+sortedUnique(filterAssignees).join(',')) writeFilterUrl();
+}
+function applyUrlFiltersForBoard(){
+ if(!pendingUrlFilters||pendingUrlFilters.fa===null) return;
+ var known=Object.create(null);
+ (boardData.shares||[]).forEach(function(s){ if(s.ptype==='user') known[s.participantId]=1; });
+ allCardsFlat().forEach(function(c){ (c.assignees||[]).forEach(function(u){ known[u]=1; }); });
+ filterAssignees=pendingUrlFilters.fa.filter(function(u){ return known[u]; });
+ pendingUrlFilters.fa=null;
+ maybeSettleUrlFilters();
+}
+function applyUrlFiltersForLabels(){
+ if(!pendingUrlFilters||pendingUrlFilters.fl===null) return;
+ var known=Object.create(null); labels.forEach(function(l){ known[String(l.id)]=1; });
+ filterLabels=pendingUrlFilters.fl.filter(function(id){ return known[String(id)]; });
+ pendingUrlFilters.fl=null;
+ maybeSettleUrlFilters();
 }
 function toggleIn(arr,v){ var i=arr.indexOf(v); if(i>=0) arr.splice(i,1); else arr.push(v); }
+/* An explicit user action wins over URL values that are still waiting for
+   their data: otherwise a pending fl/fa application would silently
+   overwrite the toggle the user just made. */
+function toggleFilter(kind,val){ pendingUrlFilters=null; toggleIn(kind==='label'?filterLabels:(kind==='assignee'?filterAssignees:(kind==='due'?filterDue:filterQuick)),val); writeFilterUrl(); drawBoard(); }
+
 function drawFilters(){
  var host=qs('#plc-board-filters'); if(!host||!boardData) return;
  var activeId=null, activeKind=null;
@@ -27,25 +114,26 @@ function drawFilters(){
    grp.appendChild(el('span',{class:'plc-quick-filters__label',id:gid,text:labelText}));
    var bar=el('div',{class:'plc-filter-bar'},[]);
    items.forEach(function(it){
-     var val=valueOf(it); var on=(kind==='label'?filterLabels:filterAssignees).indexOf(val)>=0;
+     var val=valueOf(it); var arr=kind==='label'?filterLabels:(kind==='assignee'?filterAssignees:(kind==='due'?filterDue:filterQuick)); var on=arr.indexOf(val)>=0;
      var btn=el('button',{type:'button',class:'plc-filter','data-filter-kind':kind,'data-filter-value':val,'aria-pressed':on?'true':'false',text:textOf(it)});
      if(colorOf) btn.setAttribute('data-color',colorOf(it)||'');
-     btn.addEventListener('click',function(){
-       if(kind==='label') toggleIn(filterLabels,val); else toggleIn(filterAssignees,val);
-       drawBoard();
-     });
+     btn.addEventListener('click',function(){ toggleFilter(kind,val); });
      bar.appendChild(btn);
    });
    grp.appendChild(bar);
    host.appendChild(grp);
  }
+ pillGroup('quick',t('Quick filters'),(currentUid()?[['mine',t('Only my cards')]]:[]).concat([['recent',t('Recently updated')]]),function(x){ return x[0]; },function(x){ return x[1]; },null);
  pillGroup('label',t('Labels'),labels,function(l){ return String(l.id); },function(l){ return l.title; },function(l){ return l.colorKey||''; });
- var seen={}; (boardData.shares||[]).forEach(function(s){ if(s.ptype==='user') seen[s.participantId]=1; }); allCardsFlat().forEach(function(c){ (c.assignees||[]).forEach(function(u){ seen[u]=1; }); });
+ var seen=Object.create(null); (boardData.shares||[]).forEach(function(s){ if(s.ptype==='user') seen[s.participantId]=1; }); allCardsFlat().forEach(function(c){ (c.assignees||[]).forEach(function(u){ seen[u]=1; }); });
  var aNames=boardAssigneeNames(); pillGroup('assignee',t('Assignees'),Object.keys(seen).sort(),function(u){ return u; },function(u){ return aNames[u]||u; },null);
- if(activeKind&&activeId!==null){ var again=host.querySelector('[data-filter-kind=\"'+activeKind+'\"][data-filter-value=\"'+activeId+'\"]'); if(again) again.focus(); }
+ /* Trello/Vikunja lesson: a board filter without due states cannot answer
+    "what is late?" — the most common planning question. */
+ pillGroup('due',t('Due date'),[['overdue',t('Overdue')],['today',t('Today')],['week',t('Next 7 days')],['none',t('No due date')]],function(x){ return x[0]; },function(x){ return x[1]; },null);
+ if(activeKind&&activeId!==null){ var escId=(window.CSS&&CSS.escape)?CSS.escape(activeId):activeId; var again=host.querySelector('[data-filter-kind=\"'+activeKind+'\"][data-filter-value=\"'+escId+'\"]'); if(again) again.focus(); }
  updateFilterCount();
 }
-function clearFilters(){ filterLabels=[]; filterAssignees=[]; drawBoard(); var f=qs('#plc-board-filters'); if(f){ var first=f.querySelector('button'); if(first) first.focus(); } }
+function clearFilters(){ pendingUrlFilters=null; filterLabels=[]; filterAssignees=[]; filterDue=[]; filterQuick=[]; writeFilterUrl(); drawBoard(); var f=qs('#plc-board-filters'); if(f){ var first=f.querySelector('button'); if(first) first.focus(); } }
 function showBoardError(e){
  var loading=qs('#plc-board-loading'); if(loading) loading.hidden=true;
  var host=qs('#plc-board-error'); if(!host) return;
@@ -69,7 +157,7 @@ function render(){
  return api('/boards/'+boardId,aborter?{signal:aborter.signal}:{}).then(function(d){
    window.clearTimeout(timer);
    if(loading) loading.hidden=true;
-   boardData=d; shown={}; drawBoard(); loadActivity(); drawGuestPanel(); drawChainPanel();
+   boardData=d; shown={}; applyUrlFiltersForBoard(); drawBoard(); loadActivity(); drawGuestPanel(); drawChainPanel();
    var manage=['owner','manager'].indexOf(boardData.board.role)>=0;
    var sb=qs('#plc-share-btn'); if(sb) sb.hidden=!manage;
    var ab=qs('#plc-board-actions-btn'); if(ab) ab.hidden=!manage;
@@ -84,7 +172,7 @@ function render(){
 /* Labels race fix: cards draw label chips from `labels`, but the fetch used
    to resolve after first paint (chips missing until next render). Fetch once;
    on arrival re-draw so chips appear immediately. */
-function ensureLabels(){ if(labelsPromise) return; labelsPromise=api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; drawFilters(); drawBoard(); }).catch(function(){ labels=[]; }); }
+function ensureLabels(){ if(labelsPromise) return; labelsPromise=api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; applyUrlFiltersForLabels(); drawFilters(); drawBoard(); }).catch(function(){ labels=[]; applyUrlFiltersForLabels(); }); }
 function badgeIcon(name){ var tpl=document.querySelector('template[data-plc-icon="'+name+'"]'); if(!tpl||!tpl.content) return null; return tpl.content.cloneNode(true); }
 function badgeWithIcon(icon,cls,text){ var b=el('span',{class:cls}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); b.appendChild(document.createTextNode(text)); return b; }
 /* Icon + screen-reader label + optional visible count. The sr label comes
@@ -107,7 +195,7 @@ function dueState(iso){
 function avatarInitials(u){ var s=String(u||'').replace(/^[^a-zA-Z0-9]+/,''); return (s.slice(0,2)||'?').toUpperCase(); }
 /* Principle 26: person fields render display names; uid stays the data key. */
 function assigneeName(c,u){ return (c&&c.assigneeNames&&c.assigneeNames[u])||u; }
-function boardAssigneeNames(){ var m={}; (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ Object.keys(c.assigneeNames||{}).forEach(function(u){ m[u]=c.assigneeNames[u]; }); }); }); return m; }
+function boardAssigneeNames(){ var m={}; (boardData&&boardData.shares||[]).forEach(function(s){ if(s.ptype==='user'&&s.participantLabel) m[s.participantId]=s.participantLabel; }); (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ Object.keys(c.assigneeNames||{}).forEach(function(u){ m[u]=c.assigneeNames[u]; }); }); }); return m; }
 function humanSize(n){ n=Number(n)||0; if(n<1024) return n+' B'; if(n<1048576) return Math.round(n/1024)+' KB'; return (n/1048576).toFixed(1)+' MB'; }
 function drawColumnSwitcher(){
  /* Mobile (≤768, §10): single-column view with column switcher pills above
@@ -134,22 +222,16 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
  var boardEl=el('div',{class:'plc-kanban'},[]);
  var canEdit=['owner','manager','editor'].indexOf(b.role)>=0;
  cols.forEach(function(col,colIdx){
-   var doneTitle=/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i.test(col.title);
+   var doneTitle=!!col.isDone||/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i.test(col.title);
    var colEl=el('section',{class:'plc-column'+(doneTitle?' plc-column--done':'')+(col.wipBreached?' plc-column--wip':''),'data-column-id':String(col.id),'aria-label':col.title},[]);
    var head=el('header',{class:'plc-column__header'},[el('span',{class:'plc-column__marker','aria-hidden':'true'}),el('h3',{text:col.title}),el('span',{class:'plc-badge plc-column__count',text:String(col.wipCount)+(col.wipLimit!=null?'/'+col.wipLimit:'')})]);
    if(col.wipBreached) head.appendChild(el('span',{class:'plc-badge plc-badge--warn',text:t('WIP limit exceeded')}));
-   if(b.role==='owner'||b.role==='manager'){
-     var colsNow=boardData.columns;
-     var reorder=function(from,to){ if(to<0||to>=colsNow.length) return; var ids=colsNow.map(function(x){ return x.id; }); var moved=ids.splice(from,1)[0]; ids.splice(to,0,moved); api('/boards/'+boardId+'/columns/reorder',{method:'POST',json:{columnIds:ids}}).then(function(){ announce(t('Columns reordered')); render(); }).catch(PLC.handleError); };
-     /* MH-02 column reorder: keyboard-reachable buttons, never dnd-only. */
-     head.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon','aria-label':t('Move column left')+' '+col.title,title:t('Move column left'),text:'\u2039',disabled:colIdx===0?'disabled':null,onclick:function(){ reorder(colIdx,colIdx-1); }}));
-     head.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon','aria-label':t('Move column right')+' '+col.title,title:t('Move column right'),text:'\u203a',disabled:colIdx===colsNow.length-1?'disabled':null,onclick:function(){ reorder(colIdx,colIdx+1); }}));
-     var delBtn=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon plc-column__delete','aria-label':t('Delete column')+' '+col.title,title:t('Delete column')+' '+col.title,onclick:function(){ openColumnDelete(col); }}); var iconTpl=document.querySelector('template[data-plc-icon="trash-2"]'); if(iconTpl&&iconTpl.content) delBtn.appendChild(iconTpl.content.cloneNode(true)); else delBtn.textContent=t('Delete column'); head.appendChild(delBtn); }
+   if(b.role==='owner'||b.role==='manager') head.appendChild(columnMenu(col,colIdx));
    colEl.appendChild(head);
    var list=el('div',{class:'plc-column__cards'},[]);
    var visible=col.cards.filter(cardVisible);
    var lim=shown[col.id]||50; visible.slice(0,lim).forEach(function(c){ list.appendChild(cardEl(c,col,canEdit)); }); if(visible.length>lim) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Show more')+' ('+(visible.length-lim)+')',onclick:function(){ shown[col.id]=lim+50; drawBoard(); }}));
-   if(!visible.length) list.appendChild(el('p',{class:'plc-column__empty',text:t('No cards yet')}));
+   if(!visible.length) list.appendChild(el('p',{class:'plc-column__empty',text:filterActive()?t('No cards match these filters.'):t('Drop a card here, or add one.')}));
    if(canEdit){
      if(quickAddColumn===col.id) list.appendChild(quickAddComposer(col));
      else list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-add-card',text:t('Add card'),onclick:function(){ quickAddColumn=col.id; drawBoard(); var qi=qs('#plc-quick-add-input'); if(qi) qi.focus(); }}));
@@ -163,17 +245,81 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
  });
  root.appendChild(boardEl);
  updateFilterCount();
+ pruneFilters();
  /* Below 768px columns stack via CSS (design-system principle 7:
     reflow, don't shrink/hide). No JS column hiding. */
 }
 function findCard(id){ var found=null; (boardData.columns||[]).forEach(function(col){ col.cards.forEach(function(c){ if(c.id===id) found=c; }); }); return found; }
-function cardEl(c,col,canEdit){ var node=el('article',{class:'plc-card plc-kanban-card','data-card-id':String(c.id),tabindex:'0','aria-label':c.title},[]);
+/* Column actions: one disclosure per column (FM-CB-02). State lives in
+   `columnMenuFor`, not the DOM, so drawBoard() can rebuild the board and
+   reopen the same menu. Escape closes and returns focus to the trigger;
+   an outside click closes without stealing focus. */
+function closeColumnMenu(returnFocus){
+ var id=columnMenuFor; columnMenuFor=null;
+ var menu=id!==null?document.getElementById('plc-column-menu-'+id):null;
+ var trigger=menu&&menu.parentNode?menu.parentNode.querySelector('.plc-column__menu-trigger'):null;
+ if(menu) menu.hidden=true;
+ if(trigger){ trigger.setAttribute('aria-expanded','false'); if(returnFocus) trigger.focus(); }
+}
+function columnMenu(col,colIdx){
+ var colsNow=boardData.columns;
+ var wrap=el('div',{class:'plc-column__menu-wrap'},[]);
+ var menuId='plc-column-menu-'+col.id;
+ var trigger=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon plc-column__menu-trigger','aria-label':t('Column actions')+': '+col.title,'aria-expanded':'false','aria-controls':menuId,'aria-haspopup':'true'});
+ var icon=badgeIcon('menu'); if(icon) trigger.appendChild(icon); else trigger.textContent='\u22ee';
+ var menu=el('ul',{id:menuId,class:'plc-column__menu','aria-label':t('Column actions')+': '+col.title,hidden:'1'},[]);
+ function addItem(label,action,opts){
+  opts=opts||{};
+  var btn=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-column__menu-item'+(opts.danger?' plc-column__menu-item--danger':''),'data-column-action':action,text:label});
+  if(opts.disabled) btn.disabled=true;
+  btn.addEventListener('click',function(){ if(opts.disabled) return; closeColumnMenu(true); if(opts.run) opts.run(); });
+  menu.appendChild(el('li',{},[btn]));
+ }
+ addItem(t('Column settings')+'\u2026','settings',{run:function(){ openColumnSettings(col); }});
+ addItem(t('Move left'),'left',{disabled:colIdx===0,run:function(){ reorderColumn(colIdx,colIdx-1); }});
+ addItem(t('Move right'),'right',{disabled:colIdx===colsNow.length-1,run:function(){ reorderColumn(colIdx,colIdx+1); }});
+ addItem(t('Delete column')+'\u2026','delete',{danger:true,run:function(){ openColumnDelete(col); }});
+ trigger.addEventListener('click',function(ev){
+  ev.stopPropagation();
+  if(columnMenuFor===col.id){ closeColumnMenu(true); return; }
+  closeColumnMenu(false);
+  columnMenuFor=col.id;
+  menu.hidden=false;
+  trigger.setAttribute('aria-expanded','true');
+ });
+ /* Tabbing out closes the disclosure: an open menu floating over cards
+    while focus is elsewhere is a dead overlay (focus moving from the
+    trigger into the menu stays inside wrap). relatedTarget null means the
+    focused node was REMOVED (drawBoard re-render) - the spec requires the
+    menu to survive that, so only a real move to an outside element closes. */
+ wrap.addEventListener('focusout',function(ev){
+  if(columnMenuFor!==col.id) return;
+  var next=ev.relatedTarget;
+  if(!next||wrap.contains(next)) return;
+  window.setTimeout(function(){ if(columnMenuFor===col.id&&!wrap.contains(document.activeElement)) closeColumnMenu(false); },0);
+ });
+ if(columnMenuFor===col.id){ menu.hidden=false; trigger.setAttribute('aria-expanded','true'); }
+ wrap.appendChild(trigger); wrap.appendChild(menu);
+ return wrap;
+}
+function reorderColumn(from,to){
+ var colsNow=boardData.columns;
+ if(to<0||to>=colsNow.length) return;
+ var ids=colsNow.map(function(x){ return x.id; });
+ var moved=ids.splice(from,1)[0]; ids.splice(to,0,moved);
+ api('/boards/'+boardId+'/columns/reorder',{method:'POST',json:{columnIds:ids}}).then(function(){
+  announce(t('Columns reordered'));
+  return render().then(function(){ var trg=qs('.plc-column[data-column-id="'+moved+'"] .plc-column__menu-trigger'); if(trg) trg.focus(); });
+ }).catch(PLC.handleError);
+}
+function cardEl(c,col,canEdit){ var node=el('article',{class:'plc-card plc-kanban-card','data-card-id':String(c.id),tabindex:'0','aria-label':c.title,'aria-haspopup':'dialog'},[]);
  /* §10: dnd is a desktop affordance; below 768px the Move dialog is the path. */
  if(canEdit&&!mobileMq.matches){ node.draggable=true; node.addEventListener('dragstart',function(ev){ ev.dataTransfer.setData('text/plain',String(c.id)); ev.dataTransfer.effectAllowed='move'; node.classList.add('plc-kanban-card--dragging'); }); node.addEventListener('dragend',function(){ node.classList.remove('plc-kanban-card--dragging'); }); }
- /* Bare-card Enter opens Move (documented shortcut); Enter on inner
-    buttons (Open/Move) must reach the button — ev.target is the button
-    then, and hijacking it made detail unreachable by keyboard Enter. */
- node.addEventListener('keydown',function(ev){ if(ev.key==='Enter'&&ev.target===node){ ev.preventDefault(); openMove(c); } });
+ /* A card is a card-shaped control: Enter/Space activate the primary
+    action (open), matching standard activation semantics. Move lives in
+    the detail dialog and in desktop drag. The ev.target guard keeps keys
+    pressed inside a future inner control from being hijacked. */
+ node.addEventListener('keydown',function(ev){ if(ev.target!==node) return; if(ev.key==='Enter'||ev.key===' '||ev.key==='Spacebar'){ ev.preventDefault(); openCard(c); } });
  node.addEventListener('click',function(){ openCard(c); });
  node.appendChild(el('h4',{text:c.title}));
  var badges=el('div',{class:'plc-badge-row'},[]);
@@ -185,9 +331,8 @@ function cardEl(c,col,canEdit){ var node=el('article',{class:'plc-card plc-kanba
  (c.assignees||[]).forEach(function(u){ var an=assigneeName(c,u); badges.appendChild(el('span',{class:'plc-avatar',title:an,'aria-hidden':'true',text:avatarInitials(an)})); });
  (c.labelIds||[]).forEach(function(id){ var lab=labels.filter(function(x){return x.id===id;})[0]; if(lab){ var lb=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb.appendChild(document.createTextNode(lab.title)); badges.appendChild(lb); } });
  node.appendChild(badges);
- if(canEdit){ var menu=el('div',{class:'plc-card__actions'},[]); menu.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Move'),onclick:function(ev){ ev.stopPropagation(); openMove(c); }})); menu.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Open'),onclick:function(ev){ev.stopPropagation(); openCard(c);}})); node.appendChild(menu); }
  return node; }
-function openMove(card){ moveCard=card; var colSel=el('select',{id:'plc-move-column',name:'columnId','aria-label':t('Column')}); (boardData.columns||[]).forEach(function(col){ colSel.appendChild(el('option',{value:String(col.id),text:col.title,selected:col.id===card.columnId})); }); var posSel=el('select',{id:'plc-move-position',name:'position','aria-label':t('Position')}); var body=el('div',{class:'plc-form'},[el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-column',text:t('Column')}),colSel]),el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-position',text:t('Position')}),posSel])]); PLC.openDialog({title:t('Move card'),body:body,submitLabel:t('Move'),onSubmit:function(fd){ var colId=parseInt(fd.get('columnId'),10); var v=String(fd.get('position')||''); var after=v&&v.indexOf('before:')!==0?parseInt(v,10):null; var before=v&&v.indexOf('before:')===0?parseInt(v.slice(7),10):null; doMove(moveCard,colId,after,before); }}); fillPositions(true); }
+function openMove(card){ moveCard=card; var colSel=el('select',{id:'plc-move-column',name:'columnId','aria-label':t('Column')}); (boardData.columns||[]).forEach(function(col){ colSel.appendChild(el('option',{value:String(col.id),text:col.title,selected:col.id===card.columnId})); }); var posSel=el('select',{id:'plc-move-position',name:'position','aria-label':t('Position')}); var body=el('div',{class:'plc-form'},[el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-column',text:t('Column')}),colSel]),el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-move-position',text:t('Position')}),posSel])]); PLC.openDialog({title:t('Move card'),body:body,submitLabel:t('Move'),onSubmit:function(fd,dlgApi){ var colId=parseInt(fd.get('columnId'),10); var v=String(fd.get('position')||''); var after=v&&v.indexOf('before:')!==0?parseInt(v,10):null; var before=v&&v.indexOf('before:')===0?parseInt(v.slice(7),10):null; if(dlgApi) dlgApi.close(); return doMove(moveCard,colId,after,before); }}); fillPositions(true); }
 function fillPositions(preferCurrent){ var colId=parseInt(qs('#plc-move-column').value,10); var pos=qs('#plc-move-position'); pos.innerHTML=''; var col=(boardData.columns||[]).filter(function(c){return c.id===colId;})[0]; if(!col) return; var siblings=col.cards.filter(function(c){ return !moveCard||c.id!==moveCard.id; }); siblings.forEach(function(c){ pos.appendChild(el('option',{value:String(c.id),text:t('After')+': '+c.title})); }); pos.appendChild(el('option',{value:'',text:t('At end')})); if(siblings.length) pos.appendChild(el('option',{value:'before:'+siblings[0].id,text:t('At start')})); /* Default = where the card already is; a bare "Move" must never silently reorder it. */ var want=''; if(preferCurrent&&moveCard&&colId===moveCard.columnId){ var idx=col.cards.map(function(c){return c.id;}).indexOf(moveCard.id); if(idx===0&&siblings.length) want='before:'+siblings[0].id; else if(idx>0&&idx<col.cards.length-1) want=String(col.cards[idx-1].id); } pos.value=want; }
 document.addEventListener('change',function(ev){ if(ev.target&&ev.target.id==='plc-move-column') fillPositions(false); });
 function openColumnDelete(col){
@@ -204,9 +349,76 @@ function openColumnDelete(col){
  var body=el('div',{class:'plc-form'},fields);
  PLC.openDialog({title:t('Delete column')+': '+col.title,body:body,submitLabel:t('Delete column'),danger:true,
   onOpen:function(api2){ if(!noHome) return; var sub=api2.dialog.querySelector('button[type=submit]'); if(sub){ sub.disabled=true; sub.setAttribute('aria-disabled','true'); } },
-  onSubmit:function(fd){ var dest=fd.get('destinationColumnId')?parseInt(fd.get('destinationColumnId'),10):null; var target=deleteColumn; return api('/boards/'+boardId+'/columns/'+target.id,{method:'DELETE',json:{destinationColumnId:dest}}).then(function(){ announce(t('Deleted')); render(); }); }});
+  onSubmit:function(fd,dlgApi){ var dest=fd.get('destinationColumnId')?parseInt(fd.get('destinationColumnId'),10):null; var target=deleteColumn; return api('/boards/'+boardId+'/columns/'+target.id,{method:'DELETE',json:{destinationColumnId:dest}}).then(function(){ if(dlgApi) dlgApi.close(); announce(t('Deleted')); return render().then(function(){ var trg=qs('.plc-column .plc-column__menu-trigger'); if(trg) trg.focus(); }); }); }});
 }
-function doMove(card,colId,after,before){ if(!card) return; api('/cards/'+card.id+'/move',{method:'POST',json:{columnId:colId,afterCardId:after,beforeCardId:before,expectedRevision:card.revision}}).then(function(d){ announce(t('Moved')+' "'+card.title+'"'); if(d.wipExceeded) announce(t('WIP limit exceeded')); render(); }).catch(function(e){ if(e.status===409){ announce(t('This card was changed. Showing latest.')); render(); } else PLC.handleError(e); }); }
+/* Column settings (FM-CB-02): title, WIP limit, done flag. Only changed
+   fields are sent; wipLimit is sent as null (key present) when cleared
+   because the server branches on array_key_exists. */
+function openColumnSettings(col){
+ var titleId='plc-column-settings-title', wipId='plc-column-settings-wip', doneId='plc-column-settings-done', wipHintId='plc-column-settings-wip-hint', doneHintId='plc-column-settings-done-hint';
+ /* No native required/min here: the kernel's native-validity path would
+    show the browser's generic bubble and skip the app's plain-language
+    message + focus-to-field. Validation is app-owned in onSubmit. */
+ var titleInput=el('input',{type:'text',id:titleId,name:'title',class:'plc-input',maxlength:'190',autocomplete:'off','aria-required':'true'});
+ titleInput.value=col.title;
+ var wipInput=el('input',{type:'number',id:wipId,name:'wipLimit',class:'plc-input',step:'1',inputmode:'numeric','aria-describedby':wipHintId});
+ if(col.wipLimit!=null) wipInput.value=String(col.wipLimit);
+ var doneInput=el('input',{type:'checkbox',role:'switch',id:doneId,name:'isDone',class:'plc-switch-field__input','aria-describedby':doneHintId});
+ doneInput.checked=!!col.isDone;
+ var body=el('div',{class:'plc-form'},[
+  el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':titleId,text:t('Column title')}),titleInput]),
+  el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':wipId,text:t('WIP limit')}),wipInput,el('p',{class:'plc-hint',id:wipHintId,text:t('Leave empty for no limit.')})]),
+  el('div',{class:'plc-switch-field'},[
+   doneInput,
+   el('label',{class:'plc-switch-field__label','for':doneId},[
+    el('span',{class:'plc-switch-field__track','aria-hidden':'true'}),
+    el('span',{class:'plc-switch-field__text'},[
+     el('span',{text:t('Done column')}),
+     el('span',{class:'plc-switch-field__hint',id:doneHintId,text:t('Cards in this column count as done.')})
+    ])
+   ])
+  ])
+ ]);
+ PLC.openDialog({title:t('Column settings')+': '+col.title,body:body,submitLabel:t('Save'),onSubmit:function(fd,dlgApi){
+  PLC.clearFieldError(titleInput); PLC.clearFieldError(wipInput);
+  /* clearFieldError also drops a describedby it did not add; re-assert the
+     persistent hint so the next marked error keeps it in the chain. */
+  wipInput.setAttribute('aria-describedby',wipHintId);
+  var newTitle=titleInput.value.trim();
+  if(!newTitle){ PLC.markFieldError(titleInput,t('Enter a column title.')); titleInput.focus(); return false; }
+  var wipRaw=String(wipInput.value).trim(); var newWip=null;
+  if(wipRaw!==''){ if(!/^\d+$/.test(wipRaw)||parseInt(wipRaw,10)<1){ PLC.markFieldError(wipInput,t('WIP limit must be 1 or more.')); wipInput.focus(); return false; } newWip=parseInt(wipRaw,10); }
+  var payload={};
+  if(newTitle!==col.title) payload.title=newTitle;
+  if(newWip!==col.wipLimit) payload.wipLimit=newWip;
+  if(doneInput.checked!==!!col.isDone) payload.isDone=doneInput.checked;
+  if(!Object.keys(payload).length) return;
+  return api('/boards/'+boardId+'/columns/'+col.id,{method:'PATCH',json:payload}).then(function(){
+   if(dlgApi) dlgApi.close();
+   announce(t('Column updated'));
+   return render().then(function(){ var trg=qs('.plc-column[data-column-id="'+col.id+'"] .plc-column__menu-trigger'); if(trg) trg.focus(); });
+  }).catch(function(e){
+   var f=(e&&e.fields)||{};
+   if(f.title==='title_invalid'){ PLC.markFieldError(titleInput,t('Enter a column title.')); titleInput.focus(); return false; }
+   if(f.wip_limit==='wip_invalid'){ PLC.markFieldError(wipInput,t('WIP limit must be 1 or more.')); wipInput.focus(); return false; }
+   throw e;
+  });
+ }});
+}
+function doMove(card,colId,after,before){ if(!card) return Promise.resolve(); return api('/cards/'+card.id+'/move',{method:'POST',json:{columnId:colId,afterCardId:after,beforeCardId:before,expectedRevision:card.revision}}).then(function(d){ announce(t('Moved')+' "'+card.title+'"'); if(d.wipExceeded) announce(t('WIP limit exceeded')); movedCardId=card.id; var rp=render(); if(rp&&rp.then) return rp.then(function(){ highlightMovedCard(); var n=qs('.plc-kanban-card[data-card-id="'+card.id+'"]'); if(n) n.focus(); }); highlightMovedCard(); }).catch(function(e){ if(e.status===409){ announce(t('This card was changed. Showing latest.')); render(); } else PLC.handleError(e); }); }
+/* FM-CB-05: the moved card confirms itself once the re-render is done.
+   animationend removes the class; the 600ms timer is the guaranteed
+   fallback (reduced motion has no animation to end). */
+function highlightMovedCard(){
+ if(movedCardId===null) return;
+ var card=qs('.plc-kanban-card[data-card-id="'+movedCardId+'"]'); movedCardId=null;
+ if(!card) return;
+ card.classList.add('plc-kanban-card--moved');
+ var done=false;
+ function clear(){ if(done) return; done=true; card.classList.remove('plc-kanban-card--moved'); }
+ card.addEventListener('animationend',clear);
+ window.setTimeout(clear,600);
+}
 function promptText(label){ return PLC.inputDialog(label,label,{submitLabel:t('Create')}); }
 /* Inline capture, Trello-style: Enter adds and keeps the composer open for
    the next card, Escape returns focus to the Add-card trigger. A modal for
@@ -300,7 +512,23 @@ function fillCardDialog(api2,c){
  if(labObjs.length){ var lWrap=el('dd',{class:'plc-card-detail__meta-value'},[]); labObjs.forEach(function(lab){ var lb2=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb2.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb2.appendChild(document.createTextNode(lab.title)); lWrap.appendChild(lb2); }); metaRow(t('Labels'),lWrap); }
  if(metaRows.length) root.appendChild(el('dl',{class:'plc-card-detail__meta'},metaRows));
  /* Moving lives here too: the detail dialog is where a member already is when they decide the card belongs elsewhere. Close it first so the move dialog is not stacked under a stale card view. */
- if(canEdit) root.appendChild(el('div',{class:'plc-card-detail__actions-row'},[el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Move card'),onclick:function(){ if(cardDlg&&cardDlg.api) cardDlg.api.close(); openMove(c); }})]));
+ if(canEdit){
+  var actionRow=el('div',{class:'plc-card-detail__actions-row'},[]);
+  actionRow.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Move card'),onclick:function(){ if(cardDlg&&cardDlg.api) cardDlg.api.close(); openMove(c); }}));
+  var me=currentUid();
+  if(me){
+   var mine=(c.assignees||[]).indexOf(me)>=0;
+   var assignBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary','aria-pressed':mine?'true':'false',text:t('Assign to me')});
+   assignBtn.addEventListener('click',function(){
+    assignBtn.disabled=true;
+    var next=(c.assignees||[]).filter(function(u){ return u!==me; });
+    if(!mine) next.push(me);
+    api('/cards/'+c.id+'/assignees',{method:'PUT',json:{assignees:next,expectedRevision:c.revision}}).then(function(){ announce(mine?t('Unassigned from you'):t('Assigned to you')); refreshCard(c.id); render(); }).catch(function(e){ assignBtn.disabled=false; PLC.handleError(e); });
+   });
+   actionRow.appendChild(assignBtn);
+  }
+  root.appendChild(actionRow);
+ }
  /* Description — Edit card owns the section head (one CTA per action),
     not a loose button between description and checklist. */
  var editBtn=canEdit?el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }}):null;
@@ -381,16 +609,34 @@ function fillCardDialog(api2,c){
    asec.appendChild(el('div',{class:'plc-card-detail__add-row'},[el('label',{class:'plc-label','for':fileId,text:t('Attach a file')}),fileInput,upBtn]));
   }
  }
- /* Comments */
+ /* Comments (Jira-style depth: rendered markdown, inline edit, mentions) */
  var comments=c.comments||[];
- var cmsec=section(t('Comments'));
+ var cmsec=section(t('Comments'),comments.length?el('span',{class:'plc-card-detail__count',text:String(comments.length)}):null);
+ function editCommentInline(cm,commentEl){
+  var ta2=el('textarea',{class:'plc-textarea',rows:'3','aria-label':t('Edit comment')}); ta2.value=cm.body||'';
+  var save=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Save')});
+  var cancel=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Cancel')});
+  commentEl.innerHTML='';
+  commentEl.appendChild(ta2);
+  commentEl.appendChild(el('div',{class:'plc-card-detail__actions-row'},[cancel,save]));
+  save.addEventListener('click',function(){ var v=ta2.value.trim(); if(!v){ ta2.focus(); return; } save.disabled=true; api('/cards/'+c.id+'/comments/'+cm.id,{method:'PATCH',json:{body:v}}).then(function(){ announce(t('Comment saved')); refreshCard(c.id); }).catch(function(e){ save.disabled=false; PLC.handleError(e); }); });
+  cancel.addEventListener('click',function(){ refreshCard(c.id); });
+  ta2.focus();
+ }
  if(comments.length){
   var clist=el('div',{class:'plc-comments__list'},[]);
-  var myUid=''; try{ myUid=(window.OC&&OC.getCurrentUser&&OC.getCurrentUser().uid)||''; }catch(e){}
+  var myUid=currentUid();
   comments.forEach(function(cm){
    var chead=el('p',{class:'plc-comment__head'},[el('strong',{text:cm.authorUid})]);
    if(cm.createdAt) chead.appendChild(el('span',{class:'plc-comment__time',text:String(cm.createdAt).slice(0,16).replace('T',' ')}));
-   var commentEl=el('article',{class:'plc-comment'},[chead,el('p',{class:'plc-comment__body',text:cm.body})]);
+   if(cm.editedAt) chead.appendChild(el('span',{class:'plc-comment__time',text:'\u00b7 '+t('edited')}));
+   /* bodyHtml is server-rendered and sanitized markdown; never inject body. */
+   var commentEl=el('article',{class:'plc-comment'},[chead,el('div',{class:'plc-comment__body',html:cm.bodyHtml||PLC.esc(cm.body)})]);
+   if(myUid!==''&&cm.authorUid===myUid){
+    var eb=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Edit')});
+    eb.addEventListener('click',function(){ editCommentInline(cm,commentEl); });
+    commentEl.appendChild(eb);
+   }
    /* Mirrors CardController::deleteComment: own comments, else manager+. */
    var canDeleteComment=myUid!==''&&(cm.authorUid===myUid||['owner','manager'].indexOf(c.role)>=0);
    if(canDeleteComment){
@@ -409,12 +655,35 @@ function fillCardDialog(api2,c){
  } else cmsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No comments yet.')}));
  if(canEdit||c.role==='viewer'){
   var taId='plc-card-comment-'+c.id;
-  var ta=el('textarea',{id:taId,class:'plc-textarea',rows:'3',placeholder:t('Write a comment\u2026')});
+  var ta=el('textarea',{id:taId,class:'plc-textarea',rows:'3',placeholder:t('Write a comment…')});
   var postBtn=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Comment'),onclick:function(){ if(!ta.value.trim()){ ta.focus(); return; } postBtn.disabled=true; api('/cards/'+c.id+'/comments',{method:'POST',json:{body:ta.value}}).then(function(){ refreshCard(c.id); }).catch(function(e){ postBtn.disabled=false; PLC.handleError(e); }); }}); postBtn.disabled=true;
   ta.addEventListener('input',function(){ postBtn.disabled=!ta.value.trim(); });
+  var mentionHost=el('div',{class:'plc-mention-picker',hidden:'1'});
+  var mentionBtn=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Mention')});
+  mentionBtn.addEventListener('click',function(){
+   if(!mentionHost.hidden){ mentionHost.hidden=true; mentionHost.innerHTML=''; ta.focus(); return; }
+   mentionHost.hidden=false; mentionHost.innerHTML='';
+   var miId='plc-mention-input-'+c.id;
+   var mi=el('input',{type:'text',id:miId,class:'plc-input',role:'combobox','aria-expanded':'false','aria-controls':'plc-mention-results-'+c.id,'aria-autocomplete':'list',autocomplete:'off'});
+   var mr=el('ul',{id:'plc-mention-results-'+c.id,class:'plc-picker__results',role:'listbox','aria-label':t('User search results'),hidden:'1'});
+   var mh=el('input',{type:'hidden'});
+   PLC.initPicker({input:mi,results:mr,hidden:mh,single:true,search:searchUsers,emptyText:t('No matches'),errorText:t('Search unavailable — try again'),onPick:function(item){ if(!item) return; insertAtCaret(ta,'@'+item.id+' '); mentionHost.hidden=true; mentionHost.innerHTML=''; }});
+   mentionHost.appendChild(el('div',{class:'plc-field plc-picker-field'},[el('label',{class:'plc-label','for':miId,text:t('Mention someone')}),mi,mr,el('p',{class:'plc-hint',text:t('Type at least 2 characters, then pick a person.')})]));
+   mi.focus();
+  });
   cmsec.appendChild(el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':taId,text:t('Add a comment')}),ta]));
-  cmsec.appendChild(el('div',{class:'plc-card-detail__actions-row'},[postBtn]));
+  cmsec.appendChild(el('div',{class:'plc-card-detail__actions-row'},[mentionBtn,postBtn]));
+  cmsec.appendChild(mentionHost);
  }
+ /* History: between Comments and Links, one GET on first expand, cached
+    for the dialog's lifetime (promise, not only the result). */
+ var historyState=cardDlg&&cardDlg.history;
+ if(historyState&&historyState.cardId!==c.id) historyState=null;
+ if(!historyState) historyState={cardId:c.id,promise:null,entries:null,error:false,open:false};
+ if(cardDlg) cardDlg.history=historyState;
+ var hsec=el('section',{class:'plc-card-detail__section'},[]);
+ hsec.appendChild(historySection(c,historyState));
+ root.appendChild(hsec);
  /* Links + bridge actions (editors) */
  if(canEdit){
   var lsec=section(t('Links'));
@@ -485,7 +754,7 @@ function openShareDialog(){
  if(b.role!=='owner'&&b.role!=='manager') return;
  var listHost=el('div',{class:'plc-share-list'});
  function reloadShares(){
-  return api('/boards/'+boardId).then(function(d){ boardData.board=d.board; boardData.shares=d.shares; renderShares(); drawFilters(); });
+  return api('/boards/'+boardId).then(function(d){ boardData.board=d.board; boardData.shares=d.shares; pruneFilters(); renderShares(); drawBoard(); });
  }
  function renderShares(){
   listHost.innerHTML='';
@@ -561,7 +830,7 @@ function openLabelsDialog(){
    list.appendChild(row);
   });
  }
- function reload(){ return api('/boards/'+boardId+'/labels').then(function(d){ labels=d.labels||[]; renderList(); var ae=document.activeElement; if(!ae||ae===document.body) title.focus(); }); }
+ function reload(){ return api('/boards/'+boardId+'/labels').then(function(d){ labels=d.labels||[]; pruneFilters(); renderList(); drawBoard(); var ae=document.activeElement; if(!ae||ae===document.body) title.focus(); }); }
  renderList();
  var titleId='plc-label-title', colorId='plc-label-color';
  var title=el('input',{type:'text',id:titleId,class:'plc-input',maxlength:'100'});
@@ -733,6 +1002,84 @@ var VERB_LABELS={
 function humanizeVerb(v){ var s=String(v||'').replace(/_/g,' ').trim(); return s?s.charAt(0).toUpperCase()+s.slice(1):''; }
 function activityLabel(verb){ return VERB_LABELS[verb]?t(VERB_LABELS[verb]):humanizeVerb(verb); }
 function cardTitleById(id){ var hit=null; (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ if(c.id===id) hit=c.title; }); }); return hit; }
+/* Card History (FM-AW-02): read-only projection of the existing card
+   activity endpoint. Lazy (one GET on first expand), cached for the
+   dialog's lifetime as the PROMISE (double expand cannot double fetch),
+   and only whitelisted payload fields ever reach the DOM. */
+var HISTORY_EXCLUDED=['comment_added','comment_edited','comment_deleted','guest_comment_added'];
+var CARD_FIELD_LABELS={title:'Title',description_md:'Description',start_at:'Start',due_at:'Due',est_minutes:'Estimate',color_key:'Color'};
+function columnTitleById(id){ var hit=null; (boardData&&boardData.columns||[]).forEach(function(col){ if(Number(col.id)===Number(id)) hit=col.title; }); return hit; }
+function columnHistoryLabel(id){ return columnTitleById(id)||t('Column #%s',[id]); }
+function historyAssigneeName(c,uid){ var known=(c&&c.assigneeNames)||{}; var names=boardAssigneeNames(); return known[uid]||names[uid]||uid; }
+function historyDetail(c,a){
+ var p=a.payload||{};
+ if(a.verb==='card_moved') return t('Moved from %s to %s',[columnHistoryLabel(p.fromColumnId),columnHistoryLabel(p.toColumnId)]);
+ if(a.verb==='card_updated'){
+  var fields=(Array.isArray(p.fields)?p.fields:[]).map(function(f){ return CARD_FIELD_LABELS[f]?t(CARD_FIELD_LABELS[f]):humanizeVerb(f); }).filter(Boolean);
+  return fields.length?t('Updated: %s',[fields.join(', ')]):'';
+ }
+ if(a.verb==='card_assignees_changed'){
+  var added=(Array.isArray(p.added)?p.added:[]).map(function(u){ return historyAssigneeName(c,u); });
+  var removed=(Array.isArray(p.removed)?p.removed:[]).map(function(u){ return historyAssigneeName(c,u); });
+  var parts=[];
+  if(added.length) parts.push(t('Added %s',[added.join(', ')]));
+  if(removed.length) parts.push(t('Removed %s',[removed.join(', ')]));
+  return parts.join(' · ');
+ }
+ if(a.verb==='attachment_added') return p.displayName?t('Added attachment: %s',[p.displayName]):'';
+ if(a.verb==='time_booked') return p.durationMinutes!=null?t('Booked %s min',[p.durationMinutes]):'';
+ if(a.verb==='wip_limit_breached') return (p.count!=null&&p.limit!=null)?t('WIP limit exceeded (%s/%s)',[p.count,p.limit]):'';
+ return '';
+}
+function historySection(c,state){
+ var details=el('details',{class:'plc-details plc-card-history'},[]);
+ var summary=el('summary',{text:t('History')});
+ var host=el('div',{class:'plc-card-history__body','aria-live':'polite'},[]);
+ details.appendChild(summary);
+ details.appendChild(host);
+ function draw(){
+  /* Re-rendering removes whatever was focused (e.g. the Try again button
+     after a successful retry) → focus would fall to <body>, outside the
+     dialog, where Escape cannot be heard (documented dead-Escape class).
+     Rebuild, then land back on the summary if focus was lost. */
+  var hadFocus=host.contains(document.activeElement);
+  host.innerHTML=''; host.removeAttribute('aria-busy');
+  if(state.error){
+   host.appendChild(el('p',{class:'plc-hint',text:t('Could not load history.')}));
+   var retry=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Try again')});
+   retry.addEventListener('click',function(){ state.error=false; state.promise=null; state.entries=null; load(); });
+   host.appendChild(retry);
+   if(hadFocus) retry.focus();
+   return;
+  }
+  if(state.entries===null){ if(state.promise){ host.setAttribute('aria-busy','true'); host.appendChild(el('p',{class:'plc-hint',text:t('Loading…')})); } if(hadFocus) summary.focus(); return; }
+  var entries=state.entries.filter(function(a){ return HISTORY_EXCLUDED.indexOf(a.verb)<0; });
+  if(!entries.length){ host.appendChild(el('p',{class:'plc-hint',text:t('No changes yet.')})); if(hadFocus) summary.focus(); return; }
+  var list=el('ul',{class:'plc-card-history__list'},[]);
+  entries.forEach(function(a){
+   var li=el('li',{class:'plc-card-history__entry'},[]);
+   li.appendChild(el('strong',{text:a.actorName||a.actorUid||''}));
+   var detail=historyDetail(c,a);
+   li.appendChild(document.createTextNode(' · '+activityLabel(a.verb)+(detail?' · '+detail:'')));
+   li.appendChild(document.createTextNode(' · '));
+   var iso=String(a.createdAt||'').replace(' ','T');
+   li.appendChild(el('time',{class:'plc-activity__time',datetime:iso,text:PLC.fmtDateTime(iso)}));
+   list.appendChild(li);
+  });
+  host.appendChild(list);
+  if(entries.length&&state.entries.length>=200) host.appendChild(el('p',{class:'plc-hint',text:t('Showing the latest 200 changes.')}));
+  if(hadFocus) summary.focus();
+ }
+ function load(){
+  if(state.promise||state.entries){ draw(); return; }
+  state.error=false;
+  state.promise=api('/cards/'+c.id+'/activity').then(function(d){ state.entries=Array.isArray(d.activity)?d.activity:[]; state.promise=null; draw(); }).catch(function(){ state.promise=null; state.error=true; draw(); });
+  draw();
+ }
+ details.addEventListener('toggle',function(){ state.open=details.open; if(details.open) load(); });
+ if(state.open){ details.open=true; load(); } else { draw(); }
+ return details;
+}
 function loadActivity(){
  var panel=qs('#plc-activity-panel'); var details=qs('#plc-activity'); var list=qs('#plc-activity-list');
  if(!panel||!list) return;
@@ -805,6 +1152,14 @@ function drawGuestPanel(){
  }).catch(lockedLine);
 }
 boardId=boardFromUrl();
+initFiltersFromUrl();
+/* Back/forward between board URLs re-reads the filter params (the URL is
+   the state; replaceState never adds an entry per toggle). */
+window.addEventListener('popstate',function(){ initFiltersFromUrl(); if(!boardData) return; applyUrlFiltersForBoard(); if(labelsPromise) applyUrlFiltersForLabels(); drawBoard(); });
+/* Column-menu dismissal: Escape returns focus to the trigger, an outside
+   click closes without stealing focus. */
+document.addEventListener('keydown',function(ev){ if(ev.key==='Escape'&&columnMenuFor!==null){ ev.stopPropagation(); closeColumnMenu(true); } });
+document.addEventListener('click',function(ev){ if(columnMenuFor===null) return; var menu=document.getElementById('plc-column-menu-'+columnMenuFor); if(menu&&menu.parentNode&&menu.parentNode.contains(ev.target)) return; closeColumnMenu(false); });
 var clearBtn=qs('#plc-clear-filters'); if(clearBtn) clearBtn.addEventListener('click',clearFilters);
 var shareBtn=qs('#plc-share-btn'); if(shareBtn) shareBtn.addEventListener('click',openShareDialog);
 var actionsBtn=qs('#plc-board-actions-btn'); if(actionsBtn) actionsBtn.addEventListener('click',openBoardActions);

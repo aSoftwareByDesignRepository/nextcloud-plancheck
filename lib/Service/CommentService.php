@@ -10,6 +10,7 @@ use OCA\PlanCheck\Db\PlcComment;
 use OCA\PlanCheck\Db\PlcCommentMapper;
 use OCA\PlanCheck\Exception\ValidationException;
 use OCP\AppFramework\Utility\ITimeFactory;
+use OCP\IUserManager;
 
 /**
  * Card comments (FM-06): identical sanitized path for members and guests
@@ -25,6 +26,9 @@ class CommentService
 		private readonly HtmlSanitizerService $sanitizer,
 		private readonly ActivityService $activity,
 		private readonly ITimeFactory $timeFactory,
+		private readonly MarkdownRenderer $markdown,
+		private readonly IUserManager $userManager,
+		private readonly NotificationService $notifications,
 	) {
 	}
 
@@ -47,6 +51,7 @@ class CommentService
 		$this->activity->record($board, (int)$card->getId(), $authorUid, $authorUid === 'guest' ? 'guest_comment_added' : 'comment_added', [
 			'commentId' => (int)$comment->getId(),
 		]);
+		$this->notifyMentions($card, $board, $authorUid, $body);
 		return $comment;
 	}
 
@@ -78,9 +83,38 @@ class CommentService
 			'cardId' => (int)$comment->getCardId(),
 			'authorUid' => (string)$comment->getAuthorUid(),
 			'body' => (string)$comment->getBody(),
+			/* Server-rendered markdown (sanitized by MarkdownRenderer). The raw
+			   body stays for the edit form and plain-text clients. */
+			'bodyHtml' => $this->markdown->render((string)$comment->getBody()),
 			'createdAt' => $comment->getCreatedAt(),
 			'editedAt' => $comment->getEditedAt(),
 		];
+	}
+
+	/**
+	 * @-mentions notify board members (Jira-style). Board access is resolved by
+	 * NotificationService (NN-09); unknown uids and the author are skipped.
+	 * Guests do not trigger mention notifications in v1 (spam surface).
+	 *
+	 * @return list<string> resolved uids (test seam)
+	 */
+	public function notifyMentions(Card $card, Board $board, string $authorUid, string $body): array
+	{
+		if ($authorUid === 'guest') {
+			return [];
+		}
+		$seen = [];
+		if (preg_match_all('/@([A-Za-z0-9_][A-Za-z0-9_.@-]*)/', $body, $m)) {
+			foreach ($m[1] as $raw) {
+				$uid = rtrim($raw, '.,;:!?');
+				if ($uid === '' || isset($seen[$uid]) || $this->userManager->get($uid) === null) {
+					continue;
+				}
+				$seen[$uid] = true;
+				$this->notifications->cardMentioned($board, $card, $authorUid, $uid);
+			}
+		}
+		return array_keys($seen);
 	}
 
 	private function now(): string

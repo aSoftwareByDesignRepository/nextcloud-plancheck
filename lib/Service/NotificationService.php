@@ -51,6 +51,11 @@ class NotificationService
 		return $this->notify($board, $card, $actorUid, $recipientUid, 'card_due_soon');
 	}
 
+	public function cardMentioned(Board $board, Card $card, string $actorUid, string $recipientUid): bool
+	{
+		return $this->notify($board, $card, $actorUid, $recipientUid, 'card_mentioned');
+	}
+
 	private function notify(Board $board, Card $card, ?string $actorUid, string $recipientUid, string $subject): bool
 	{
 		if ($recipientUid === '' || $recipientUid === $actorUid || $recipientUid === 'guest') {
