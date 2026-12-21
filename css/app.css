@@ -561,13 +561,16 @@
 .plc-column__menu { position:absolute; inset-block-start:calc(100% + var(--plc-space-1)); inset-inline-end:0; z-index:30; display:flex; flex-direction:column; gap:var(--plc-space-1); min-width:14rem; max-width:min(16rem,calc(100vw - var(--plc-space-6))); margin:0; padding:var(--plc-space-1); list-style:none; background:var(--plc-bg-card); border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius-md); box-shadow:var(--plc-shadow-md); }
 .plc-column__menu[hidden] { display:none; }
 .plc-column__menu-item { width:100%; justify-content:flex-start; text-align:start; white-space:normal; }
-.plc-column__menu-item--danger { color:var(--plc-danger-ink); }
-.plc-column__menu-item--danger:hover:not(:disabled) { background:var(--plc-tint-danger); }
+/* The pack's #app-content .plc-btn rule is ID-scoped + !important; match its
+   specificity (and add one class) so the danger item keeps its ink instead of
+   silently rendering as a normal item. */
+#app-content.plc-app .plc-column__menu-item--danger { color:var(--plc-danger-ink)!important; }
+#app-content.plc-app .plc-column__menu .plc-column__menu-item--danger:hover:not(:disabled) { background:var(--plc-tint-danger)!important; }
 @media (max-width:480px){
 	/* Narrow board: keep the column title on one line; the single menu
 	   trigger stays 44px. */
 	.plc-column__header { flex-wrap:wrap; row-gap:var(--plc-space-1); }
-	.plc-column__header h3 { flex:1 1 auto; white-space:nowrap; overflow-wrap:normal; }
+	.plc-column__header h3 { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
 }
 .plc-column__cards { display:flex; flex-direction:column; gap:var(--plc-space-3); padding:var(--plc-space-3); flex:1 1 auto; min-height:4rem; }
 .plc-column__empty { margin:0; padding:var(--plc-space-4) var(--plc-space-2); text-align:center; color:var(--plc-muted); font-size:var(--plc-fs-sm); }

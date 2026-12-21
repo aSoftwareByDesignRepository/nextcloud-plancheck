@@ -7,7 +7,7 @@ var columnMenuFor=null, movedCardId=null;
 /* URL-synced filter state (FM-CB-03/FM-AW-01). Values parsed from the URL
    are applied only once the data they refer to exists, so a stale id can
    never hide the whole board before it is pruned. */
-var pendingUrlFilters=null;
+var pendingUrlFilters=null, labelsLoaded=false;
 var mobileMq=window.matchMedia('(max-width: 768px)'), mobileColumn=0, guestPlainToken=null;
 function qs(s){return document.querySelector(s);}
 function currentUid(){ try{ return (window.OC&&OC.getCurrentUser&&OC.getCurrentUser().uid)||''; }catch(e){ return ''; } }
@@ -44,10 +44,13 @@ function readFilterParams(){
  return { fl:list('fl'), fa:list('fa'), fd:list('fd'), fq:list('fq') };
 }
 function writeFilterUrl(){
- if(pendingUrlFilters) return; // wait until parsed values are pruned/applied
  try{
   var params=new URLSearchParams(location.search);
-  function set(key,arr){ var v=sortedUnique(arr); if(v.length) params.set(key,v.join(',')); else params.delete(key); }
+  /* A key whose URL value is still waiting for its data must not be
+     rewritten yet: a toggle in ANOTHER category during that window would
+     otherwise delete the pending fl/fa from the URL before it applied. */
+  function waiting(key){ return pendingUrlFilters&&pendingUrlFilters[key]!==null; }
+  function set(key,arr){ if(waiting(key)) return; var v=sortedUnique(arr); if(v.length) params.set(key,v.join(',')); else params.delete(key); }
   set('fl',filterLabels); set('fa',filterAssignees); set('fd',filterDue); set('fq',filterQuick);
   var query=params.toString();
   history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);
@@ -89,7 +92,7 @@ function applyUrlFiltersForBoard(){
  maybeSettleUrlFilters();
 }
 function applyUrlFiltersForLabels(){
- if(!pendingUrlFilters||pendingUrlFilters.fl===null) return;
+ if(!pendingUrlFilters||pendingUrlFilters.fl===null||!labelsLoaded) return;
  var known=Object.create(null); labels.forEach(function(l){ known[String(l.id)]=1; });
  filterLabels=pendingUrlFilters.fl.filter(function(id){ return known[String(id)]; });
  pendingUrlFilters.fl=null;
@@ -97,9 +100,11 @@ function applyUrlFiltersForLabels(){
 }
 function toggleIn(arr,v){ var i=arr.indexOf(v); if(i>=0) arr.splice(i,1); else arr.push(v); }
 /* An explicit user action wins over URL values that are still waiting for
-   their data: otherwise a pending fl/fa application would silently
-   overwrite the toggle the user just made. */
-function toggleFilter(kind,val){ pendingUrlFilters=null; toggleIn(kind==='label'?filterLabels:(kind==='assignee'?filterAssignees:(kind==='due'?filterDue:filterQuick)),val); writeFilterUrl(); drawBoard(); }
+   their data, but only for the category that was acted on: toggling a quick
+   or due pill must not discard a pending label/assignee filter. */
+function toggleFilter(kind,val){
+ if(pendingUrlFilters){ if(kind==='label') pendingUrlFilters.fl=null; else if(kind==='assignee') pendingUrlFilters.fa=null; maybeSettleUrlFilters(); }
+ toggleIn(kind==='label'?filterLabels:(kind==='assignee'?filterAssignees:(kind==='due'?filterDue:filterQuick)),val); writeFilterUrl(); drawBoard(); }
 
 function drawFilters(){
  var host=qs('#plc-board-filters'); if(!host||!boardData) return;
@@ -172,7 +177,7 @@ function render(){
 /* Labels race fix: cards draw label chips from `labels`, but the fetch used
    to resolve after first paint (chips missing until next render). Fetch once;
    on arrival re-draw so chips appear immediately. */
-function ensureLabels(){ if(labelsPromise) return; labelsPromise=api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; applyUrlFiltersForLabels(); drawFilters(); drawBoard(); }).catch(function(){ labels=[]; applyUrlFiltersForLabels(); }); }
+function ensureLabels(){ if(labelsPromise) return; labelsPromise=api('/boards/'+boardId+'/labels').then(function(ld){ labels=ld.labels||[]; labelsLoaded=true; applyUrlFiltersForLabels(); drawFilters(); drawBoard(); }).catch(function(){ labels=[]; labelsLoaded=true; applyUrlFiltersForLabels(); }); }
 function badgeIcon(name){ var tpl=document.querySelector('template[data-plc-icon="'+name+'"]'); if(!tpl||!tpl.content) return null; return tpl.content.cloneNode(true); }
 function badgeWithIcon(icon,cls,text){ var b=el('span',{class:cls}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); b.appendChild(document.createTextNode(text)); return b; }
 /* Icon + screen-reader label + optional visible count. The sr label comes
@@ -195,7 +200,7 @@ function dueState(iso){
 function avatarInitials(u){ var s=String(u||'').replace(/^[^a-zA-Z0-9]+/,''); return (s.slice(0,2)||'?').toUpperCase(); }
 /* Principle 26: person fields render display names; uid stays the data key. */
 function assigneeName(c,u){ return (c&&c.assigneeNames&&c.assigneeNames[u])||u; }
-function boardAssigneeNames(){ var m={}; (boardData&&boardData.shares||[]).forEach(function(s){ if(s.ptype==='user'&&s.participantLabel) m[s.participantId]=s.participantLabel; }); (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ Object.keys(c.assigneeNames||{}).forEach(function(u){ m[u]=c.assigneeNames[u]; }); }); }); return m; }
+function boardAssigneeNames(){ var m=Object.create(null); (boardData&&boardData.shares||[]).forEach(function(s){ if(s.ptype==='user'&&s.participantLabel) m[s.participantId]=s.participantLabel; }); (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ Object.keys(c.assigneeNames||{}).forEach(function(u){ m[u]=c.assigneeNames[u]; }); }); }); return m; }
 function humanSize(n){ n=Number(n)||0; if(n<1024) return n+' B'; if(n<1048576) return Math.round(n/1024)+' KB'; return (n/1048576).toFixed(1)+' MB'; }
 function drawColumnSwitcher(){
  /* Mobile (≤768, §10): single-column view with column switcher pills above
@@ -215,6 +220,9 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
  var tl=qs('#plc-timeline-link'); if(tl) tl.href=PLC.appBase()+'/boards/'+boardId+'/timeline';
  var bh=qs('#plc-board-heading'); if(bh) bh.textContent=b.title;
  ensureLabels();
+ /* Prune BEFORE painting: a stale id must never paint a filtered board
+    with no pressed pill explaining it. */
+ pruneFilters();
  drawFilters();
  var cols=boardData.columns||[];
  if(mobileMq.matches&&mobileColumn>=cols.length) mobileColumn=0;
@@ -222,9 +230,14 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
  var boardEl=el('div',{class:'plc-kanban'},[]);
  var canEdit=['owner','manager','editor'].indexOf(b.role)>=0;
  cols.forEach(function(col,colIdx){
-   var doneTitle=!!col.isDone||/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i.test(col.title);
-   var colEl=el('section',{class:'plc-column'+(doneTitle?' plc-column--done':'')+(col.wipBreached?' plc-column--wip':''),'data-column-id':String(col.id),'aria-label':col.title},[]);
+   var doneByTitle=/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i.test(col.title);
+   var doneTitle=!!col.isDone||doneByTitle;
+   var colEl=el('section',{class:'plc-column'+(doneTitle?' plc-column--done':'')+(col.wipBreached?' plc-column--wip':''),'data-column-id':String(col.id),'aria-label':col.title+(doneTitle?' ('+t('Done')+')':'')},[]);
    var head=el('header',{class:'plc-column__header'},[el('span',{class:'plc-column__marker','aria-hidden':'true'}),el('h3',{text:col.title}),el('span',{class:'plc-badge plc-column__count',text:String(col.wipCount)+(col.wipLimit!=null?'/'+col.wipLimit:'')})]);
+   /* Done is not colour-only: the accent already cycles by position, so a
+      title that does not say "done" gets an explicit badge (the section's
+      aria-label carries the state for AT in every case). */
+   if(doneTitle&&!doneByTitle) head.appendChild(el('span',{class:'plc-badge plc-badge--success',text:t('Done')}));
    if(col.wipBreached) head.appendChild(el('span',{class:'plc-badge plc-badge--warn',text:t('WIP limit exceeded')}));
    if(b.role==='owner'||b.role==='manager') head.appendChild(columnMenu(col,colIdx));
    colEl.appendChild(head);
@@ -245,7 +258,11 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
  });
  root.appendChild(boardEl);
  updateFilterCount();
- pruneFilters();
+ /* A re-render while the menu is open destroys the focused item; the menu
+    itself is reopened from `columnMenuFor`, so put focus back on its
+    trigger when focus was lost to <body> (never steal it from a real
+    element the user moved to). */
+ if(columnMenuFor!==null){ var ae=document.activeElement; if(!ae||ae===document.body){ var mt=qs('.plc-column[data-column-id="'+columnMenuFor+'"] .plc-column__menu-trigger'); if(mt) mt.focus(); } }
  /* Below 768px columns stack via CSS (design-system principle 7:
     reflow, don't shrink/hide). No JS column hiding. */
 }
@@ -349,7 +366,7 @@ function openColumnDelete(col){
  var body=el('div',{class:'plc-form'},fields);
  PLC.openDialog({title:t('Delete column')+': '+col.title,body:body,submitLabel:t('Delete column'),danger:true,
   onOpen:function(api2){ if(!noHome) return; var sub=api2.dialog.querySelector('button[type=submit]'); if(sub){ sub.disabled=true; sub.setAttribute('aria-disabled','true'); } },
-  onSubmit:function(fd,dlgApi){ var dest=fd.get('destinationColumnId')?parseInt(fd.get('destinationColumnId'),10):null; var target=deleteColumn; return api('/boards/'+boardId+'/columns/'+target.id,{method:'DELETE',json:{destinationColumnId:dest}}).then(function(){ if(dlgApi) dlgApi.close(); announce(t('Deleted')); return render().then(function(){ var trg=qs('.plc-column .plc-column__menu-trigger'); if(trg) trg.focus(); }); }); }});
+  onSubmit:function(fd,dlgApi){ var dest=fd.get('destinationColumnId')?parseInt(fd.get('destinationColumnId'),10):null; var target=deleteColumn; return api('/boards/'+boardId+'/columns/'+target.id,{method:'DELETE',json:{destinationColumnId:dest}}).then(function(){ if(dlgApi) dlgApi.close(); announce(t('Deleted')); return render().then(function(){ var trg=qs('.plc-column .plc-column__menu-trigger'); if(trg) trg.focus(); else { var add=qs('#plc-add-column-btn'); if(add) add.focus(); } }); }); }});
 }
 /* Column settings (FM-CB-02): title, WIP limit, done flag. Only changed
    fields are sent; wipLimit is sent as null (key present) when cleared
@@ -362,6 +379,13 @@ function openColumnSettings(col){
  var titleInput=el('input',{type:'text',id:titleId,name:'title',class:'plc-input',maxlength:'190',autocomplete:'off','aria-required':'true'});
  titleInput.value=col.title;
  var wipInput=el('input',{type:'number',id:wipId,name:'wipLimit',class:'plc-input',step:'1',inputmode:'numeric','aria-describedby':wipHintId});
+ /* step=1 keeps the integer affordance, but the kernel runs the form's
+    native validity check before onSubmit: a fractional value (2.5) would
+    surface the browser's generic step-mismatch bubble and never reach the
+    app's plain-language validation. Cancel that one native path and show
+    the specified inline message instead; every other invalid control keeps
+    the kernel behaviour. */
+ wipInput.addEventListener('invalid',function(ev){ ev.preventDefault(); PLC.clearFieldError(wipInput); wipInput.setAttribute('aria-describedby',wipHintId); PLC.markFieldError(wipInput,t('WIP limit must be 1 or more.')); });
  if(col.wipLimit!=null) wipInput.value=String(col.wipLimit);
  var doneInput=el('input',{type:'checkbox',role:'switch',id:doneId,name:'isDone',class:'plc-switch-field__input','aria-describedby':doneHintId});
  doneInput.checked=!!col.isDone;
@@ -405,7 +429,7 @@ function openColumnSettings(col){
   });
  }});
 }
-function doMove(card,colId,after,before){ if(!card) return Promise.resolve(); return api('/cards/'+card.id+'/move',{method:'POST',json:{columnId:colId,afterCardId:after,beforeCardId:before,expectedRevision:card.revision}}).then(function(d){ announce(t('Moved')+' "'+card.title+'"'); if(d.wipExceeded) announce(t('WIP limit exceeded')); movedCardId=card.id; var rp=render(); if(rp&&rp.then) return rp.then(function(){ highlightMovedCard(); var n=qs('.plc-kanban-card[data-card-id="'+card.id+'"]'); if(n) n.focus(); }); highlightMovedCard(); }).catch(function(e){ if(e.status===409){ announce(t('This card was changed. Showing latest.')); render(); } else PLC.handleError(e); }); }
+function doMove(card,colId,after,before){ if(!card) return Promise.resolve(); return api('/cards/'+card.id+'/move',{method:'POST',json:{columnId:colId,afterCardId:after,beforeCardId:before,expectedRevision:card.revision}}).then(function(d){ announce(t('Moved')+' "'+card.title+'"'+(d.wipExceeded?' · '+t('WIP limit exceeded'):'')); movedCardId=card.id; var rp=render(); if(rp&&rp.then) return rp.then(function(){ highlightMovedCard(); var n=qs('.plc-kanban-card[data-card-id="'+card.id+'"]'); if(n) n.focus(); }); highlightMovedCard(); }).catch(function(e){ if(e.status===409){ announce(t('This card was changed. Showing latest.')); render(); } else PLC.handleError(e); }); }
 /* FM-CB-05: the moved card confirms itself once the re-render is done.
    animationend removes the class; the 600ms timer is the guaranteed
    fallback (reduced motion has no animation to end). */
@@ -1000,7 +1024,8 @@ var VERB_LABELS={
  ticket_escalated:'Escalated to a ticket', time_booked:'Booked time', wip_limit_breached:'WIP limit exceeded'
 };
 function humanizeVerb(v){ var s=String(v||'').replace(/_/g,' ').trim(); return s?s.charAt(0).toUpperCase()+s.slice(1):''; }
-function activityLabel(verb){ return VERB_LABELS[verb]?t(VERB_LABELS[verb]):humanizeVerb(verb); }
+function own(o,k){ return Object.prototype.hasOwnProperty.call(o,k); }
+function activityLabel(verb){ return own(VERB_LABELS,verb)?t(VERB_LABELS[verb]):humanizeVerb(verb); }
 function cardTitleById(id){ var hit=null; (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ if(c.id===id) hit=c.title; }); }); return hit; }
 /* Card History (FM-AW-02): read-only projection of the existing card
    activity endpoint. Lazy (one GET on first expand), cached for the
@@ -1010,12 +1035,15 @@ var HISTORY_EXCLUDED=['comment_added','comment_edited','comment_deleted','guest_
 var CARD_FIELD_LABELS={title:'Title',description_md:'Description',start_at:'Start',due_at:'Due',est_minutes:'Estimate',color_key:'Color'};
 function columnTitleById(id){ var hit=null; (boardData&&boardData.columns||[]).forEach(function(col){ if(Number(col.id)===Number(id)) hit=col.title; }); return hit; }
 function columnHistoryLabel(id){ return columnTitleById(id)||t('Column #%s',[id]); }
-function historyAssigneeName(c,uid){ var known=(c&&c.assigneeNames)||{}; var names=boardAssigneeNames(); return known[uid]||names[uid]||uid; }
+function historyAssigneeName(c,uid){ var known=(c&&c.assigneeNames)||{}; var names=boardAssigneeNames(); return own(known,uid)?known[uid]:(own(names,uid)?names[uid]:uid); }
 function historyDetail(c,a){
  var p=a.payload||{};
- if(a.verb==='card_moved') return t('Moved from %s to %s',[columnHistoryLabel(p.fromColumnId),columnHistoryLabel(p.toColumnId)]);
+ if(a.verb==='card_moved'){
+  if(p.fromColumnId==null||p.toColumnId==null) return '';
+  return t('Moved from %s to %s',[columnHistoryLabel(p.fromColumnId),columnHistoryLabel(p.toColumnId)]);
+ }
  if(a.verb==='card_updated'){
-  var fields=(Array.isArray(p.fields)?p.fields:[]).map(function(f){ return CARD_FIELD_LABELS[f]?t(CARD_FIELD_LABELS[f]):humanizeVerb(f); }).filter(Boolean);
+  var fields=(Array.isArray(p.fields)?p.fields:[]).map(function(f){ return own(CARD_FIELD_LABELS,f)?t(CARD_FIELD_LABELS[f]):humanizeVerb(f); }).filter(Boolean);
   return fields.length?t('Updated: %s',[fields.join(', ')]):'';
  }
  if(a.verb==='card_assignees_changed'){
@@ -1054,28 +1082,32 @@ function historySection(c,state){
   }
   if(state.entries===null){ if(state.promise){ host.setAttribute('aria-busy','true'); host.appendChild(el('p',{class:'plc-hint',text:t('Loading…')})); } if(hadFocus) summary.focus(); return; }
   var entries=state.entries.filter(function(a){ return HISTORY_EXCLUDED.indexOf(a.verb)<0; });
-  if(!entries.length){ host.appendChild(el('p',{class:'plc-hint',text:t('No changes yet.')})); if(hadFocus) summary.focus(); return; }
+  var capped=state.entries.length>=200;
+  if(!entries.length){ host.appendChild(el('p',{class:'plc-hint',text:t('No changes yet.')})); if(capped) host.appendChild(el('p',{class:'plc-hint',text:t('Showing the latest 200 changes.')})); if(hadFocus) summary.focus(); return; }
   var list=el('ul',{class:'plc-card-history__list'},[]);
   entries.forEach(function(a){
    var li=el('li',{class:'plc-card-history__entry'},[]);
    li.appendChild(el('strong',{text:a.actorName||a.actorUid||''}));
    var detail=historyDetail(c,a);
    li.appendChild(document.createTextNode(' · '+activityLabel(a.verb)+(detail?' · '+detail:'')));
-   li.appendChild(document.createTextNode(' · '));
    var iso=String(a.createdAt||'').replace(' ','T');
-   li.appendChild(el('time',{class:'plc-activity__time',datetime:iso,text:PLC.fmtDateTime(iso)}));
+   if(iso){ li.appendChild(document.createTextNode(' · ')); li.appendChild(el('time',{class:'plc-activity__time',datetime:iso,text:PLC.fmtDateTime(iso)})); }
    list.appendChild(li);
   });
   host.appendChild(list);
-  if(entries.length&&state.entries.length>=200) host.appendChild(el('p',{class:'plc-hint',text:t('Showing the latest 200 changes.')}));
+  if(capped) host.appendChild(el('p',{class:'plc-hint',text:t('Showing the latest 200 changes.')}));
   if(hadFocus) summary.focus();
  }
  function load(){
   if(state.promise||state.entries){ draw(); return; }
   state.error=false;
-  state.promise=api('/cards/'+c.id+'/activity').then(function(d){ state.entries=Array.isArray(d.activity)?d.activity:[]; state.promise=null; draw(); }).catch(function(){ state.promise=null; state.error=true; draw(); });
+  state.promise=api('/cards/'+c.id+'/activity').then(function(d){ state.entries=Array.isArray(d.activity)?d.activity:[]; state.promise=null; (state.draw||draw)(); }).catch(function(){ state.promise=null; state.error=true; (state.draw||draw)(); });
   draw();
  }
+ /* The dialog can refill while the request is in flight; point the shared
+    state at the latest section so the resolving promise updates the live
+    host instead of a detached one (stuck "Loading…" class). */
+ state.draw=draw;
  details.addEventListener('toggle',function(){ state.open=details.open; if(details.open) load(); });
  if(state.open){ details.open=true; load(); } else { draw(); }
  return details;
