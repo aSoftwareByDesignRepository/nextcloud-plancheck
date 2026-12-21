@@ -771,5 +771,6 @@
 		"Your PLC2 license key for guest portal, evidence chain and companion features.": "Ihr PLC2-Lizenzschlüssel für Gästeportal, Beweiskette und Begleitfunktionen.",
 		"…and %s more": "…und %s weitere",
 		"…and %s more — open the board to see all": "…und %s weitere — öffnen Sie das Board, um alle zu sehen"
-	}
+	},
+	"pluralForm": "nplurals=2; plural=(n != 1);"
 }

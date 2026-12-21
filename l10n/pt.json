@@ -657,5 +657,5 @@
 		"…and %s more": "…e mais %s",
 		"…and %s more — open the board to see all": "…e mais %s — abra o quadro para ver tudo"
 	},
-	"pluralForm": "nplurals=2; plural=(n > 1);"
+	"pluralForm": "nplurals=2; plural=(n != 1);"
 }

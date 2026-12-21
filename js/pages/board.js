@@ -526,7 +526,7 @@ function fillCardDialog(api2,c){
     showed a bare "0 Minutes"). Rows render only when they carry data. */
  var metaRows=[];
  function metaRow(label,node){ metaRows.push(el('div',{class:'plc-card-detail__meta-row'},[el('dt',{class:'plc-card-detail__meta-label',text:label}),node])); }
- var today=new Date().toISOString().slice(0,10);
+ var today=PLC.todayYmd();
  if(c.dueAt){ var ds2=dueState(c.dueAt); var overdue2=ds2.cls==='plc-badge--danger'; var dueNode=el('dd',{class:'plc-card-detail__meta-value'+(overdue2?' plc-card-detail__meta-value--overdue':'')},[]); dueNode.appendChild(document.createTextNode(String(c.dueAt).slice(0,10))); if(ds2.text!==(t('Due')+' '+String(c.dueAt).slice(0,10))) dueNode.appendChild(el('span',{class:'plc-badge '+ds2.cls,text:ds2.text})); metaRow(t('Due'),dueNode); }
  if(c.startAt) metaRow(t('Start'),el('dd',{class:'plc-card-detail__meta-value',text:String(c.startAt).slice(0,10)}));
  if(c.estMinutes!=null) metaRow(t('Estimate'),el('dd',{class:'plc-card-detail__meta-value',text:c.estMinutes+' '+t('Minutes')}));
@@ -982,7 +982,7 @@ function openCardEdit(c){
 }
 function bookTime(card){ api('/projects/search?q=').then(function(d){ var projects=d.projects||[]; var host0=qs('#plc-card-dialog-body'); var slot0=host0?host0.querySelector('.plc-card-detail__booktime-slot'):null; if(!projects.length){ var msg=t('No bookable project linked. Link a project first.'); announce(msg); if(slot0){ slot0.innerHTML=''; slot0.appendChild(el('p',{class:'plc-callout plc-callout--warning',role:'status',text:msg})); } return; } var host=qs('#plc-card-dialog-body'); var slot=host?host.querySelector('.plc-card-detail__booktime-slot'):null; if(!slot) return; slot.innerHTML='';
  var selId='plc-book-project', minsId='plc-book-minutes', dateId='plc-book-date', descId='plc-book-desc';
- var sel=el('select',{id:selId,class:'plc-select'}); projects.forEach(function(p){ sel.appendChild(el('option',{value:String(p.id),text:p.title})); }); var mins=el('input',{type:'number',id:minsId,class:'plc-input',min:'1'}); mins.value='30'; var date=el('input',{type:'date',id:dateId,class:'plc-input'}); date.value=new Date().toISOString().slice(0,10); var desc=el('input',{type:'text',id:descId,class:'plc-input'});
+ var sel=el('select',{id:selId,class:'plc-select'}); projects.forEach(function(p){ sel.appendChild(el('option',{value:String(p.id),text:p.title})); }); var mins=el('input',{type:'number',id:minsId,class:'plc-input',min:'1'}); mins.value='30'; var date=el('input',{type:'date',id:dateId,class:'plc-input'}); date.value=PLC.todayYmd(); var desc=el('input',{type:'text',id:descId,class:'plc-input'});
  // Idempotency key: one per booking intent. Generated when this form is
  // built and regenerated ONLY when a field changes — a double-click or a
  // retry after a dropped response replays the same key (server dedupes to

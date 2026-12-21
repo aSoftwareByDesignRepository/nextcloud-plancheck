@@ -244,6 +244,7 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
     handleError(e) { throw e; },
     debounce: (fn) => fn,
     fmtDateTime: (s) => String(s || ''),
+    todayYmd: () => '2026-12-21',
     markFieldError(input, msg) {
       input.setAttribute('aria-invalid', 'true');
       const err = new FakeEl('p');
