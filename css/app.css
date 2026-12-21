@@ -618,18 +618,24 @@
 @media (prefers-reduced-motion:reduce){ .plc-kanban-card{transition:none;} .plc-kanban-card:hover{transform:none;} }
 @media (prefers-contrast: more){ .plc-column{border-width:2px; border-top-width:5px; background:var(--plc-bg-card);} .plc-column__header,.plc-column__cards{background:var(--plc-bg-card);} }
 .plc-card-html { overflow-wrap:anywhere; }
+/* Nextcloud's global reset strips list markers/padding; restore them for rendered markdown. */
+.plc-card-html ul,.plc-card-html ol,.plc-comment__body ul,.plc-comment__body ol { list-style:revert; margin-block:var(--plc-space-2); padding-inline-start:var(--plc-space-6); }
+.plc-card-html li,.plc-comment__body li { margin-block:var(--plc-space-1); }
 
 /* === Card detail dialog (board.js fillCardDialog) ===
    The dialog mounts on <body> (native top layer), so #app-content
    scoping would be dead here — classes are detail-dialog-only. */
-.plc-card-detail { display:flex; flex-direction:column; gap:var(--plc-space-5); min-width:0; }
-.plc-card-detail__meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr)); gap:var(--plc-space-3) var(--plc-space-4); margin:0; padding:var(--plc-space-4); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); }
-.plc-card-detail__meta-row { display:flex; flex-direction:column; gap:var(--plc-space-1); min-width:0; }
-.plc-card-detail__meta-label { font-size:var(--plc-fs-sm); font-weight:600; color:var(--plc-muted); }
-.plc-card-detail__meta-value { margin:0; display:flex; flex-wrap:wrap; align-items:center; gap:var(--plc-space-2); font-weight:600; overflow-wrap:anywhere; min-width:0; }
-.plc-card-detail__meta-value--overdue { color:var(--plc-danger-ink); }
-.plc-card-detail__assignee { display:inline-flex; align-items:center; gap:var(--plc-space-2); min-width:0; overflow-wrap:anywhere; }
-.plc-card-detail__assignees { gap:var(--plc-space-2) var(--plc-space-3); }
+.plc-card-detail { display:flex; flex-direction:column; gap:var(--plc-space-4); min-width:0; }
+/* Summary: at-a-glance chips + the three everyday actions. */
+.plc-card-detail__summary { display:flex; flex-direction:column; gap:var(--plc-space-3); }
+.plc-card-detail__chips { display:flex; flex-wrap:wrap; align-items:center; gap:var(--plc-space-2); }
+.plc-card-detail__person { display:inline-flex; align-items:center; gap:var(--plc-space-2); min-width:0; max-width:100%; padding:var(--plc-space-1) var(--plc-space-3); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-pill); font-weight:600; overflow-wrap:anywhere; }
+.plc-card-detail__toolbar { display:flex; flex-wrap:wrap; gap:var(--plc-space-2); }
+/* Rare/advanced surfaces stay one click away instead of owning the scroll. */
+.plc-card-detail__disclosure { border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); padding-inline:var(--plc-space-3); }
+.plc-card-detail__disclosure-summary { display:list-item; min-height:var(--plc-touch); padding-block:var(--plc-space-2); cursor:pointer; font-weight:700; }
+.plc-card-detail__disclosure-summary:focus-visible { outline:var(--plc-focus); outline-offset:var(--plc-focus-offset); }
+.plc-card-detail__disclosure-body { display:flex; flex-direction:column; gap:var(--plc-space-3); padding-block:var(--plc-space-2) var(--plc-space-4); }
 .plc-card-detail__section { display:flex; flex-direction:column; gap:var(--plc-space-3); min-width:0; }
 .plc-card-detail__section-head { display:flex; align-items:center; flex-wrap:wrap; gap:var(--plc-space-2) var(--plc-space-3); }
 dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0; font-size:var(--plc-fs-lg); font-weight:700; line-height:var(--plc-line-tight); color:var(--plc-text); overflow-wrap:anywhere; }
@@ -653,8 +659,8 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
    floor, specificity (:is(#content...)) unreachable app-side);
    width:100% stretches the row to full list width because the
    shared rule sets no width — no specificity war needed. */
-.plc-checklist__item { min-width:0; }
-.plc-checklist__label { width:100%; box-sizing:border-box; gap:var(--plc-space-3); min-height:var(--plc-touch); padding:var(--plc-space-2) var(--plc-space-3); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); cursor:pointer; }
+.plc-checklist__item { display:flex; align-items:center; gap:var(--plc-space-2); min-width:0; }
+.plc-checklist__label { flex:1 1 auto; width:auto; box-sizing:border-box; gap:var(--plc-space-3); min-height:var(--plc-touch); padding:var(--plc-space-2) var(--plc-space-3); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); cursor:pointer; }
 .plc-checklist__label:hover { border-color:var(--plc-primary); }
 .plc-checklist__label:focus-within { border-color:var(--plc-primary); }
 .plc-checklist__label:has(>input:disabled) { cursor:default; }
@@ -665,8 +671,8 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 .plc-comment__head { margin:0 0 var(--plc-space-1); display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--plc-space-2) var(--plc-space-3); overflow-wrap:anywhere; }
 .plc-comment__time { color:var(--plc-muted); font-size:var(--plc-fs-sm); }
 .plc-comment__body { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
-@media (max-width:480px){ .plc-card-detail__add-row .plc-btn, .plc-card-detail__link-form .plc-btn { flex:1 1 100%; } .plc-card-detail__action-row .plc-btn { flex:1 1 auto; } }
-@media (prefers-contrast: more){ .plc-card-detail__meta,.plc-checklist__label,.plc-comment,.plc-card-detail__booktime-form{ border-width:2px; } }
+@media (max-width:480px){ .plc-card-detail__add-row .plc-btn, .plc-card-detail__link-form .plc-btn { flex:1 1 100%; } .plc-card-detail__action-row .plc-btn,.plc-card-detail__toolbar .plc-btn { flex:1 1 auto; } }
+@media (prefers-contrast: more){ .plc-checklist__label,.plc-comment,.plc-card-detail__booktime-form{ border-width:2px; } }
 @media (forced-colors: active){ .plc-card-detail__progress-fill{ border:1px solid CanvasText; } .plc-checklist__label--done .plc-checklist__text{ text-decoration:line-through; } }
 .plc-activity-list { display:flex; flex-direction:column; gap:var(--plc-space-1); margin:0; padding-inline-start:var(--plc-space-5); }
 .plc-activity__time { color:var(--plc-muted); font-size:var(--plc-fs-sm); }

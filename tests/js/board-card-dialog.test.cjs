@@ -582,6 +582,7 @@ async function main() {
   const viewerBody = viewerDialogs[0].api.body;
   assert(findByText(viewerBody, 'Edit card') === null, 'viewer card dialog hides Edit card');
   assert(findByText(viewerBody, 'Move card') === null, 'viewer card dialog hides Move card');
+  assert(findClass(viewerBody, 'plc-card-detail__toolbar') === null, 'viewer card dialog has no action toolbar');
 
   await calmBoardSuite();
 
@@ -634,6 +635,26 @@ async function calmBoardSuite() {
     card.fire('keydown', { key: 'Enter', target: new FakeEl('button'), preventDefault() {} });
     await flush();
     assert(ctx.dialogs.length === 0, 'FM-CB-01: keydown from an inner control is not hijacked');
+  }
+
+  // ---------- card detail hierarchy (calm dialog) ----------
+  {
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols() });
+    const card = findByAttr(ctx.byId['plc-board'], 'data-card-id', '42');
+    card.fire('click'); await flush();
+    const body = ctx.dialogs[0].api.body;
+    const toolbar = findClass(body, 'plc-card-detail__toolbar');
+    assert(toolbar !== null, 'detail: action toolbar rendered');
+    assert(findByText(toolbar, 'Move card') !== null && findByText(toolbar, 'Edit card') !== null && findByText(toolbar, 'Assign to me') !== null, 'detail: the three everyday actions live in the toolbar');
+    const descHead = findClass(body, 'plc-card-detail__section-head');
+    assert(findByText(descHead, 'Edit card') === null, 'detail: Edit is not duplicated in the Description head');
+    const disclosures = [];
+    walkAll(body, (n) => { if (n.tagName === 'DETAILS') disclosures.push(n); });
+    assert(disclosures.length >= 4, 'detail: rare surfaces are disclosures, got ' + disclosures.length);
+    assert(disclosures.every((d) => d.open !== true), 'detail: every disclosure starts collapsed');
+    assert(findClass(body, 'plc-card-detail__chips') !== null, 'detail: at-a-glance chips render');
+    assert(findByText(body, 'Upload attachment') !== null, 'detail: attachment action stays reachable inside its disclosure');
   }
 
   // ---------- FM-CB-02 column menu + settings ----------
@@ -960,7 +981,7 @@ async function calmBoardSuite() {
       card.fire('click');
       await flush();
       const body = ctx.dialogs[0].api.body;
-      const details = findTag(body, 'DETAILS');
+      const details = findClass(body, 'plc-card-history');
       return { ctx, body, details };
     };
 

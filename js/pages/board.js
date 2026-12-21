@@ -522,24 +522,25 @@ function fillCardDialog(api2,c){
   if(headExtra) h.appendChild(headExtra);
   s.appendChild(h); root.appendChild(s); return s;
  }
- /* Meta as labelled fields (was one cryptic hint line that always
-    showed a bare "0 Minutes"). Rows render only when they carry data. */
- var metaRows=[];
- function metaRow(label,node){ metaRows.push(el('div',{class:'plc-card-detail__meta-row'},[el('dt',{class:'plc-card-detail__meta-label',text:label}),node])); }
- var today=PLC.todayYmd();
- if(c.dueAt){ var ds2=dueState(c.dueAt); var overdue2=ds2.cls==='plc-badge--danger'; var dueNode=el('dd',{class:'plc-card-detail__meta-value'+(overdue2?' plc-card-detail__meta-value--overdue':'')},[]); dueNode.appendChild(document.createTextNode(String(c.dueAt).slice(0,10))); if(ds2.text!==(t('Due')+' '+String(c.dueAt).slice(0,10))) dueNode.appendChild(el('span',{class:'plc-badge '+ds2.cls,text:ds2.text})); metaRow(t('Due'),dueNode); }
- if(c.startAt) metaRow(t('Start'),el('dd',{class:'plc-card-detail__meta-value',text:String(c.startAt).slice(0,10)}));
- if(c.estMinutes!=null) metaRow(t('Estimate'),el('dd',{class:'plc-card-detail__meta-value',text:c.estMinutes+' '+t('Minutes')}));
- if(c.bookedMinutes) metaRow(t('Booked'),el('dd',{class:'plc-card-detail__meta-value',text:c.bookedMinutes+' '+t('Minutes')}));
- if(c.assignees&&c.assignees.length){ var aWrap=el('dd',{class:'plc-card-detail__meta-value plc-card-detail__assignees'},[]); c.assignees.forEach(function(u){ var an=assigneeName(c,u); var chip=el('span',{class:'plc-card-detail__assignee'}); chip.appendChild(el('span',{class:'plc-avatar',title:an,'aria-hidden':'true',text:avatarInitials(an)})); chip.appendChild(el('span',{text:an})); aWrap.appendChild(chip); }); metaRow(t('Assignees'),aWrap); }
+ /* Summary: what this card is at a glance (chips), then the three things
+    a member does from here. The old labelled meta grid stacked four
+    full-width rows at 320px; rare fields (start, booked) stay in the edit
+    and book-time surfaces where they are acted on. */
+ var summary=el('div',{class:'plc-card-detail__summary'},[]);
+ var chips=el('div',{class:'plc-card-detail__chips'},[]);
+ chips.appendChild(el('span',{class:'plc-badge plc-badge--neutral',text:columnTitleById(c.columnId)||t('Column')}));
+ if(c.dueAt){ var ds2=dueState(c.dueAt); chips.appendChild(el('span',{class:'plc-badge '+ds2.cls,text:ds2.text,title:String(c.dueAt).slice(0,10)})); }
+ if(c.startAt) chips.appendChild(el('span',{class:'plc-badge plc-badge--neutral',text:t('Start')+': '+String(c.startAt).slice(0,10)}));
+ if(c.estMinutes!=null) chips.appendChild(el('span',{class:'plc-badge plc-badge--neutral',text:t('Estimate')+': '+c.estMinutes+' '+t('Minutes')}));
+ (c.assignees||[]).forEach(function(u){ var an=assigneeName(c,u); chips.appendChild(el('span',{class:'plc-card-detail__person'},[el('span',{class:'plc-avatar',title:an,'aria-hidden':'true',text:avatarInitials(an)}),el('span',{text:an})])); });
  var labObjs=(c.labelIds||[]).map(function(id){ return labels.filter(function(x){return x.id===id;})[0]||null; }).filter(function(x){return x!==null;});
- if(labObjs.length){ var lWrap=el('dd',{class:'plc-card-detail__meta-value'},[]); labObjs.forEach(function(lab){ var lb2=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb2.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb2.appendChild(document.createTextNode(lab.title)); lWrap.appendChild(lb2); }); metaRow(t('Labels'),lWrap); }
- if(metaRows.length) root.appendChild(el('dl',{class:'plc-card-detail__meta'},metaRows));
- /* Moving lives here too: the detail dialog is where a member already is when they decide the card belongs elsewhere. Close it first so the move dialog is not stacked under a stale card view. */
+ labObjs.forEach(function(lab){ var lb2=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb2.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb2.appendChild(document.createTextNode(lab.title)); chips.appendChild(lb2); });
+ summary.appendChild(chips);
+ var me=currentUid();
  if(canEdit){
-  var actionRow=el('div',{class:'plc-card-detail__actions-row'},[]);
-  actionRow.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Move card'),onclick:function(){ if(cardDlg&&cardDlg.api) cardDlg.api.close(); openMove(c); }}));
-  var me=currentUid();
+  var toolbar=el('div',{class:'plc-card-detail__toolbar'},[]);
+  toolbar.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Move card'),onclick:function(){ if(cardDlg&&cardDlg.api) cardDlg.api.close(); openMove(c); }}));
+  toolbar.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }}));
   if(me){
    var mine=(c.assignees||[]).indexOf(me)>=0;
    var assignBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary','aria-pressed':mine?'true':'false',text:t('Assign to me')});
@@ -549,14 +550,14 @@ function fillCardDialog(api2,c){
     if(!mine) next.push(me);
     api('/cards/'+c.id+'/assignees',{method:'PUT',json:{assignees:next,expectedRevision:c.revision}}).then(function(){ announce(mine?t('Unassigned from you'):t('Assigned to you')); refreshCard(c.id); render(); }).catch(function(e){ assignBtn.disabled=false; PLC.handleError(e); });
    });
-   actionRow.appendChild(assignBtn);
+   toolbar.appendChild(assignBtn);
   }
-  root.appendChild(actionRow);
+  summary.appendChild(toolbar);
  }
- /* Description — Edit card owns the section head (one CTA per action),
-    not a loose button between description and checklist. */
- var editBtn=canEdit?el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }}):null;
- if(c.descriptionHtml||editBtn){ var dsec=section(t('Description'),editBtn); if(c.descriptionHtml) dsec.appendChild(el('div',{class:'plc-card-html',html:c.descriptionHtml})); else dsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No description yet.')})); }
+ root.appendChild(summary);
+ var dsec=section(t('Description'));
+ if(c.descriptionHtml) dsec.appendChild(el('div',{class:'plc-card-html',html:c.descriptionHtml}));
+ else dsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No description yet.')}));
  /* Checklist — each item is a real <label> around its checkbox: the
     shared form-controls alignment only applies to label-wrapped
     checkboxes, and the label text is the control's accessible name
@@ -596,10 +597,13 @@ function fillCardDialog(api2,c){
  }
  /* Attachments (MH-05): list + upload + download + delete. The download
     endpoint is session-authenticated and always serves
-    Content-Disposition: attachment (NN-11) — never inline. */
+    Content-Disposition: attachment (NN-11) — never inline. Collapsed by
+    default: an empty upload form must not outrank the card's content. */
  var atts=c.attachments||[];
  if(atts.length||canEdit){
-  var asec=section(t('Attachments'));
+  var adet=el('details',{class:'plc-details plc-card-detail__disclosure'},[]);
+  adet.appendChild(el('summary',{class:'plc-card-detail__disclosure-summary',text:t('Attachments')+(atts.length?' ('+atts.length+')':'')}));
+  var asec=el('div',{class:'plc-card-detail__disclosure-body'},[]);
   if(atts.length){
    var alist=el('ul',{class:'plc-attachment-list'},[]);
    atts.forEach(function(a){
@@ -632,6 +636,8 @@ function fillCardDialog(api2,c){
    });
    asec.appendChild(el('div',{class:'plc-card-detail__add-row'},[el('label',{class:'plc-label','for':fileId,text:t('Attach a file')}),fileInput,upBtn]));
   }
+  adet.appendChild(asec);
+  root.appendChild(adet);
  }
  /* Comments (Jira-style depth: rendered markdown, inline edit, mentions) */
  var comments=c.comments||[];
@@ -710,7 +716,10 @@ function fillCardDialog(api2,c){
  root.appendChild(hsec);
  /* Links + bridge actions (editors) */
  if(canEdit){
-  var lsec=section(t('Links'));
+  var linkN=(c.links||[]).length;
+  var ldet=el('details',{class:'plc-details plc-card-detail__disclosure'},[]);
+  ldet.appendChild(el('summary',{class:'plc-card-detail__disclosure-summary',text:t('Links')+(linkN?' ('+linkN+')':'')}));
+  var lsec=el('div',{class:'plc-card-detail__disclosure-body'},[]);
   (c.links||[]).forEach(function(l){
    var linkRow=el('p',{class:'plc-card-detail__link'},[document.createTextNode(l.available?l.displayLabel:t('Unavailable'))]);
    var delLink=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon','aria-label':t('Delete link')+' '+(l.displayLabel||''),text:'\u00d7'});
@@ -728,32 +737,39 @@ function fillCardDialog(api2,c){
    el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':lidId,text:t('Target ID')}),lid,el('p',{class:'plc-hint',text:t('Enter the ID of the existing object.')})]),
    lb
   ]));
+  ldet.appendChild(lsec);
+  root.appendChild(ldet);
+ }
+ /* Everything rare or destructive sits behind one disclosure: one click
+    away, never weighing on the everyday scroll. */
+ if(canEdit){
+  var more=el('details',{class:'plc-details plc-card-detail__disclosure'},[]);
+  more.appendChild(el('summary',{class:'plc-card-detail__disclosure-summary',text:t('More options')}));
+  var mbody=el('div',{class:'plc-card-detail__disclosure-body'},[]);
   var actRow=el('div',{class:'plc-card-detail__action-row'},[]);
   if(c.bridgeAvailable){ actRow.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Book time'),onclick:function(){ bookTime(c); }})); }
   if(c.ticketAvailable){ var escKey='esc-'+c.id+'-'+Date.now()+'-'+Math.floor(Math.random()*1e9); var eb=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Escalate to ticket'),onclick:function(){ confirmDialog(t('Create a ticket from this card?'),function(){ eb.disabled=true; api('/cards/'+c.id+'/escalate',{method:'POST',json:{idempotencyKey:escKey}}).then(function(){ announce(t('Ticket created')); refreshCard(c.id); }).catch(function(e){ eb.disabled=false; PLC.handleError(e); }); }); }}); actRow.appendChild(eb); }
-  if(actRow.children.length) lsec.appendChild(actRow);
-  lsec.appendChild(el('div',{class:'plc-card-detail__booktime-slot'},[]));
-  /* Destructive last, visually separated — never inline with the
-     everyday Book/Escalate actions. */
- /* Archiving is reversible in place: the detail dialog turns into an
-    archived state with a Restore action, so an accidental archive is one
-    click back instead of a dead end. */
- function showArchivedState(){
-  host.innerHTML='';
-  var wrap=el('div',{class:'plc-card-detail'},[]);
-  wrap.appendChild(el('p',{class:'plc-hint',text:t('This card is archived. Restore it to keep working on it.')}));
-  var undo=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Restore card')});
-  undo.addEventListener('click',function(){ undo.disabled=true; api('/cards/'+c.id+'/restore',{method:'POST'}).then(function(){ announce(t('Card restored')); render(); refreshCard(c.id); }).catch(function(e){ undo.disabled=false; PLC.handleError(e); }); });
-  wrap.appendChild(undo);
-  host.appendChild(wrap);
-  /* Replacing the body dropped focus to <body>; Escape only works from
-     inside the dialog, so land on the one action that matters here. */
-  undo.focus();
- }
+  if(actRow.children.length) mbody.appendChild(actRow);
+  mbody.appendChild(el('div',{class:'plc-card-detail__booktime-slot'},[]));
+  /* Archiving is reversible in place: the detail dialog turns into an
+     archived state with a Restore action, so an accidental archive is one
+     click back instead of a dead end. */
+  function showArchivedState(){
+   host.innerHTML='';
+   var wrap=el('div',{class:'plc-card-detail'},[]);
+   wrap.appendChild(el('p',{class:'plc-hint',text:t('This card is archived. Restore it to keep working on it.')}));
+   var undo=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Restore card')});
+   undo.addEventListener('click',function(){ undo.disabled=true; api('/cards/'+c.id+'/restore',{method:'POST'}).then(function(){ announce(t('Card restored')); render(); refreshCard(c.id); }).catch(function(e){ undo.disabled=false; PLC.handleError(e); }); });
+   wrap.appendChild(undo);
+   host.appendChild(wrap);
+   /* Replacing the body dropped focus to <body>; Escape only works from
+      inside the dialog, so land on the one action that matters here. */
+   undo.focus();
+  }
   var del=el('button',{type:'button',class:'plc-btn plc-btn--danger',text:t('Archive card'),onclick:function(){ confirmDialog(t('Archive this card?'),function(){ api('/cards/'+c.id,{method:'DELETE',json:{expectedRevision:c.revision}}).then(function(){ announce(t('Card archived')); render(); showArchivedState(); }).catch(PLC.handleError); }); }});
-  root.appendChild(el('section',{class:'plc-card-detail__section plc-card-detail__danger'},[
-   el('p',{class:'plc-hint plc-card-detail__empty',text:t('Archiving removes this card from the board.')}),del
-  ]));
+  mbody.appendChild(el('div',{class:'plc-card-detail__danger'},[el('p',{class:'plc-hint plc-card-detail__empty',text:t('Archiving removes this card from the board.')}),del]));
+  more.appendChild(mbody);
+  root.appendChild(more);
  }
  host.appendChild(root);
  /* Contents were just replaced by code (refill) — any prior keystrokes
