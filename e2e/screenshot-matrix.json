@@ -14,6 +14,7 @@
     { "id": "overview-boards", "path": "/overview?view=boards", "states": ["populated"], "dark": true },
     { "id": "overview-horizon", "path": "/overview?mode=horizon", "states": ["populated"], "dark": true },
     { "id": "board", "path": "/boards/DYNAMIC_BOARD", "states": ["populated", "filtered"], "dark": true },
+    { "id": "timeline", "path": "/boards/DYNAMIC_BOARD/timeline", "states": ["populated", "empty"], "dark": true },
     { "id": "settings-access", "path": "/settings/access", "states": ["current"], "dark": true },
     { "id": "settings-boards", "path": "/settings/boards", "states": ["current"], "dark": true },
     { "id": "settings-license", "path": "/settings/license", "states": ["current"], "dark": true },

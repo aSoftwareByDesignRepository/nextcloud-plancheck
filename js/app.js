@@ -746,7 +746,22 @@
 		// NC's notifications app preventDefault()s the global Escape keydown,
 		// which suppresses the native `cancel` event — handle Escape manually.
 		dlg.addEventListener('keydown', function (ev) {
-			if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); requestClose(ev); }
+			if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); requestClose(ev); return; }
+			// WCAG 2.1.2: a modal dialog must keep focus — Tab wraps at both
+			// ends instead of landing on the inert page (or <body>), where
+			// keyboard users lose every dialog affordance.
+			if (ev.key === 'Tab') {
+				var items = Array.prototype.filter.call(
+					dlg.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])'),
+					function (n) { return !n.disabled && !n.hidden && n.getClientRects().length > 0; }
+				);
+				if (!items.length) return;
+				var active = document.activeElement;
+				var inside = dlg.contains(active);
+				var firstI = items[0], lastI = items[items.length - 1];
+				if (ev.shiftKey && (!inside || active === firstI)) { ev.preventDefault(); lastI.focus(); }
+				else if (!ev.shiftKey && (!inside || active === lastI)) { ev.preventDefault(); firstI.focus(); }
+			}
 		});
 
 		// Forgiving inline validation: a control is only flagged after the

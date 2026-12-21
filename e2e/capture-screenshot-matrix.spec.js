@@ -108,6 +108,7 @@ async function ocs(user, method, p, form) {
     const page = aliceLight[vp].page;
     await shot(page, '/apps/plancheck/dashboard', `plc-dashboard-populated-${vp}.png`);
     await shot(page, '/apps/plancheck/boards/' + boardId, `plc-board-populated-${vp}.png`);
+    await shot(page, '/apps/plancheck/boards/' + boardId + '/timeline', `plc-timeline-populated-${vp}.png`);
     // filtered: press the first filter pill if the board has any
     await page.goto(BASE + '/apps/plancheck/boards/' + boardId, { waitUntil: 'load' });
     await page.waitForTimeout(2000);
@@ -119,6 +120,7 @@ async function ocs(user, method, p, form) {
   }
   await shot(aliceDark.page, '/apps/plancheck/dashboard', 'plc-dashboard-populated-desktop-dark.png');
   await shot(aliceDark.page, '/apps/plancheck/boards/' + boardId, 'plc-board-populated-desktop-dark.png');
+  await shot(aliceDark.page, '/apps/plancheck/boards/' + boardId + '/timeline', 'plc-timeline-populated-desktop-dark.png');
   await shot(aliceDark.page, '/apps/plancheck/access-denied', 'plc-denied-current-desktop-dark.png');
 
   // FM-OV-12 overview cells (FM-08 manifest) as bob: alice owns boards but
@@ -184,6 +186,31 @@ async function ocs(user, method, p, form) {
     await ctx.close();
   } finally {
     await ocs(qa.admin, 'DELETE', '/cloud/users/' + encodeURIComponent(freshUid), null);
+  }
+
+  // ---- timeline-empty via a throwaway board on alice (deleted afterwards)
+  // A freshly created board with default columns and no dated cards renders
+  // the empty timeline state (FM-08 / AC-8.1, decision 2026-12-21 timeline-empty).
+  {
+    const { ctx: tlCtx, page } = await login(browser, qa.alice, VIEWPORTS.desktop, 'light');
+    const boardId = await page.evaluate(async () => {
+      const d = await PLC.api('/boards', { method: 'POST', json: { title: 'Timeline Empty Probe' } });
+      return d.board ? d.board.id : null;
+    });
+    await tlCtx.close();
+    if (!boardId) {
+      console.log('SKIP timeline-empty: API call returned no board');
+    } else {
+      for (const vp of Object.keys(VIEWPORTS)) {
+        const { ctx: tl2, page: p2 } = await login(browser, qa.alice, VIEWPORTS[vp], 'light');
+        await shot(p2, '/apps/plancheck/boards/' + boardId + '/timeline', `plc-timeline-empty-${vp}.png`);
+        await tl2.close();
+      }
+      // clean up the probe board once, after all captures
+      const { ctx: tl3, page: p3 } = await login(browser, qa.alice, VIEWPORTS.desktop, 'light');
+      await p3.evaluate(async () => { try { await PLC.api('/boards/' + boardId, { method: 'DELETE' }); } catch (e) {} });
+      await tl3.close();
+    }
   }
 
   // ---- Family-UI SPEC dark cross-product (FM-08): dark at mobile/tablet

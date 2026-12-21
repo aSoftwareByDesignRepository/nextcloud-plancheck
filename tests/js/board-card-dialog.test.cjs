@@ -234,6 +234,7 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
     if (path === '/cards/42/move' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { columnId: o.json.columnId }), wipExceeded: false, columnId: o.json.columnId });
     if (path === '/cards/42/restore' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'PATCH') {
+      if (opts.cardPatch) return opts.cardPatch(o);
       const upd = Object.assign({}, cardFixture.card, o.json || {}, { revision: (o.json && o.json.expectedRevision ? o.json.expectedRevision : 3) + 1 });
       return Promise.resolve({ card: upd });
     }
@@ -667,6 +668,56 @@ async function calmBoardSuite() {
     assert(disclosures.every((d) => d.open !== true), 'detail: every disclosure starts collapsed');
     assert(findClass(body, 'plc-card-detail__chips') !== null, 'detail: at-a-glance chips render');
     assert(findByText(body, 'Upload attachment') !== null, 'detail: attachment action stays reachable inside its disclosure');
+  }
+
+  // ---------- inline description: no round-trip through the edit modal ----------
+  {
+    boardRole = 'owner';
+    const noDesc = Object.assign({}, cardFixture.card, { descriptionMd: '', descriptionHtml: '' });
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols(), card: noDesc });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    const body = ctx.dialogs[0].api.body;
+    assert(findByText(body, 'No description yet.') === null, 'desc: a member never sees a dead empty sentence');
+    const add = findByText(body, 'Add description');
+    assert(add !== null, 'desc: an empty description is an affordance');
+    add.fire('click');
+    const ta = findById(body, 'plc-card-desc-42');
+    assert(ta !== null, 'desc: the affordance opens the inline editor');
+    assert(add.hidden === true, 'desc: the affordance hides while editing');
+    ta.value = 'New **md**';
+    findByText(body, 'Save').fire('click');
+    await flush();
+    const patch = ctx.apiCalls.filter((c) => c.path === '/cards/42' && c.opts && c.opts.method === 'PATCH')[0];
+    assert(patch && patch.opts.json.descriptionMd === 'New **md**' && patch.opts.json.expectedRevision === 3, 'desc: saves markdown with the rendered revision, got ' + JSON.stringify(patch && patch.opts.json));
+    assert(ctx.byId['plc-live-region'].textContent === 'Description saved', 'desc: the save is announced');
+
+    // Cancel re-reads and sends nothing.
+    const ctx2 = await boot([], [], { selected: [], cfg: null }, { board: twoCols(), card: noDesc });
+    findByAttr(ctx2.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    const body2 = ctx2.dialogs[0].api.body;
+    findByText(body2, 'Add description').fire('click');
+    findById(body2, 'plc-card-desc-42').value = 'discard me';
+    findByText(body2, 'Cancel').fire('click');
+    await flush();
+    assert(ctx2.apiCalls.filter((c) => c.path === '/cards/42' && c.opts && c.opts.method === 'PATCH').length === 0, 'desc: cancel sends no PATCH');
+    assert(ctx2.apiCalls.filter((c) => c.path === '/cards/42' && (!c.opts || !c.opts.method)).length >= 2, 'desc: cancel re-reads the card');
+  }
+
+  // ---------- inline description 409: latest wins, no overwrite ----------
+  {
+    boardRole = 'owner';
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: twoCols(), cardPatch: () => Promise.reject(Object.assign(new Error('conflict'), { status: 409 })) });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    const body = ctx.dialogs[0].api.body;
+    findByText(body, 'Edit description').fire('click');
+    findById(body, 'plc-card-desc-42').value = 'stale text';
+    findByText(body, 'Save').fire('click');
+    await flush();
+    assert(ctx.byId['plc-live-region'].textContent === 'This card was changed. Showing latest.', 'desc: a 409 announces the refresh, got ' + JSON.stringify(ctx.byId['plc-live-region'].textContent));
+    assert(ctx.apiCalls.filter((c) => c.path === '/cards/42' && (!c.opts || !c.opts.method)).length >= 2, 'desc: a 409 re-reads the card instead of overwriting');
   }
 
   // ---------- FM-CB-02 column menu + settings ----------

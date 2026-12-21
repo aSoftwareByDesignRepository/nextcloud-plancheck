@@ -652,14 +652,22 @@
 .plc-card-detail__chips { display:flex; flex-wrap:wrap; align-items:center; gap:var(--plc-space-2); }
 .plc-card-detail__person { display:inline-flex; align-items:center; gap:var(--plc-space-2); min-width:0; max-width:100%; padding:var(--plc-space-1) var(--plc-space-3); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-pill); font-weight:600; overflow-wrap:anywhere; }
 .plc-card-detail__toolbar { display:flex; flex-wrap:wrap; gap:var(--plc-space-2); }
-/* Rare/advanced surfaces stay one click away instead of owning the scroll. */
-.plc-card-detail__disclosure { border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); padding-inline:var(--plc-space-3); }
-.plc-card-detail__disclosure-summary { display:list-item; min-height:var(--plc-touch); padding-block:var(--plc-space-2); cursor:pointer; font-weight:700; }
+/* Toggle state is also in the label ("Assigned to you"), never colour-only. */
+.plc-card-detail__toolbar .plc-btn[aria-pressed="true"] { border-color:var(--plc-primary); color:var(--plc-primary); background:var(--plc-tint-info,var(--plc-bg-soft)); }
+.plc-card-detail__add { align-self:flex-start; }
+.plc-card-detail__editor { display:flex; flex-direction:column; gap:var(--plc-space-2); }
+/* Rare/advanced surfaces stay one click away instead of owning the scroll.
+   Flattened to hairline rows: the dialog is the frame (§3.3.2), a bordered
+   box around every disclosure was four frames inside one surface. */
+.plc-card-detail__disclosure { border:0; border-top:1px solid var(--plc-border); border-radius:0; padding-inline:0; }
+.plc-card-detail__disclosure-summary { display:list-item; min-height:var(--plc-touch); padding-block:var(--plc-space-2); cursor:pointer; font-weight:600; }
 .plc-card-detail__disclosure-summary:focus-visible { outline:var(--plc-focus); outline-offset:var(--plc-focus-offset); }
 .plc-card-detail__disclosure-body { display:flex; flex-direction:column; gap:var(--plc-space-3); padding-block:var(--plc-space-2) var(--plc-space-4); }
 .plc-card-detail__section { display:flex; flex-direction:column; gap:var(--plc-space-3); min-width:0; }
 .plc-card-detail__section-head { display:flex; align-items:center; flex-wrap:wrap; gap:var(--plc-space-2) var(--plc-space-3); }
-dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0; font-size:var(--plc-fs-lg); font-weight:700; line-height:var(--plc-line-tight); color:var(--plc-text); overflow-wrap:anywhere; }
+/* Section labels are wayfinding, not headlines: one step below the dialog
+   title, muted, so the card's content wins the hierarchy. */
+dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0; font-size:var(--plc-fs-sm); font-weight:700; letter-spacing:.02em; line-height:var(--plc-line-tight); color:var(--plc-muted); overflow-wrap:anywhere; }
 .plc-card-detail__count { color:var(--plc-muted); font-size:var(--plc-fs-sm); font-weight:600; }
 .plc-card-detail__empty { margin:0; }
 .plc-card-detail__progress { height:var(--plc-space-2); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-pill); overflow:hidden; }
@@ -739,12 +747,41 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 .plc-stat { display:flex; flex-direction:column; gap:var(--plc-space-1); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); padding:var(--plc-space-4); }
 .plc-stat__value { font-size:var(--plc-fs-2xl); font-weight:700; font-variant-numeric:var(--plc-tab-num); }
 .plc-stat__label { color:var(--plc-muted); font-size:var(--plc-fs-sm); }
-.plc-timeline-bar { position:relative; height:var(--plc-touch); margin-block-end:var(--plc-space-2); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-pill); overflow:hidden; cursor:pointer; }
-.plc-timeline-bar:focus-visible { outline:var(--plc-focus); outline-offset:var(--plc-focus-offset); }
-.plc-timeline-bar__fill { position:absolute; top:0; bottom:0; background:color-mix(in srgb, var(--plc-primary) 35%, var(--plc-bg-card)); padding-inline:var(--plc-space-2); font-size:var(--plc-fs-xs); line-height:var(--plc-touch); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Timeline (FM-20): a readable time table, not an unlabelled Gantt.
+   One shared scale drives the axis, every track and the today line; the
+   label lives outside the bar so a one-day card is still readable. */
+.plc-timeline__summary { margin:0; }
+/* Align the axis with the tracks: row border (1px) + row padding. */
+.plc-timeline__axis { position:relative; height:2.25rem; margin-inline:calc(var(--plc-space-3) + 1px); border-bottom:1px solid var(--plc-border); }
+.plc-timeline__tick { position:absolute; inset-block:0 auto; bottom:0; display:flex; flex-direction:column; align-items:center; gap:var(--plc-space-1); transform:translateX(-50%); }
+.plc-timeline__tick::after { content:''; width:1px; height:var(--plc-space-2); background:var(--plc-border-strong); }
+.plc-timeline__tick-label { font-size:var(--plc-fs-xs); color:var(--plc-muted); white-space:nowrap; }
+.plc-timeline__tick--first { transform:none; align-items:flex-start; }
+.plc-timeline__tick--last { transform:translateX(-100%); align-items:flex-end; }
+.plc-timeline__today { position:absolute; top:0; bottom:0; width:2px; margin-inline-start:-1px; background:var(--plc-primary); }
+.plc-timeline__lane { display:flex; flex-direction:column; gap:var(--plc-space-2); margin-block-start:var(--plc-space-5); }
+.plc-timeline__lane-head { display:flex; align-items:center; gap:var(--plc-space-2); }
+.plc-timeline__lane-title { margin:0; font-size:var(--plc-fs-md); font-weight:700; overflow-wrap:anywhere; }
+.plc-timeline__rows { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--plc-space-2); }
+.plc-timeline__row { display:flex; flex-direction:column; gap:var(--plc-space-2); width:100%; min-height:var(--plc-touch); padding:var(--plc-space-3); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); color:var(--plc-text); text-align:start; cursor:pointer; }
+.plc-timeline__row:hover { border-color:var(--plc-primary); background:var(--plc-bg-soft); }
+/* NC core's `button:not(.button-vue)` sets width auto/130px with more
+   specificity than a bare class; the row must own its full line. */
+#app-content.plc-app .plc-timeline__row { width:100%; }
+.plc-timeline__row:focus-visible { outline:var(--plc-focus); outline-offset:var(--plc-focus-offset); }
+.plc-timeline__row-head { display:flex; flex-wrap:wrap; align-items:flex-start; gap:var(--plc-space-2) var(--plc-space-3); min-width:0; }
+.plc-timeline__row-title { flex:1 1 12rem; min-width:0; font-weight:600; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.plc-timeline__row-dates { color:var(--plc-text); font-size:var(--plc-fs-sm); font-variant-numeric:var(--plc-tab-num); white-space:nowrap; }
+.plc-timeline__track { position:relative; display:block; height:.875rem; background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-pill); overflow:hidden; }
+.plc-timeline__track-fill { position:absolute; top:0; bottom:0; min-width:6px; background:color-mix(in srgb, var(--plc-primary) 55%, var(--plc-bg-card)); border-radius:var(--plc-radius-pill); }
+.plc-timeline__row--overdue .plc-timeline__track-fill { background:var(--plc-danger-fill,var(--color-element-error)); }
+.plc-timeline__track-today { position:absolute; top:-2px; bottom:-2px; width:2px; margin-inline-start:-1px; background:var(--plc-primary); opacity:.75; }
+@media (max-width:480px){ .plc-timeline__row-dates { margin-inline-start:0; white-space:normal; } .plc-timeline__axis { height:2rem; } }
+@media (prefers-contrast: more){ .plc-timeline__row,.plc-timeline__track { border-width:2px; } }
+@media (forced-colors: active){ .plc-timeline__track-fill { background:Highlight; } .plc-timeline__track-today,.plc-timeline__today { background:CanvasText; } .plc-timeline__row:focus-visible { outline:3px solid Highlight; } }
 @media (max-width:768.98px){ .plc-kanban{ grid-template-columns:minmax(0,1fr); } }
-@media (prefers-contrast: more){ .plc-kanban-card,.plc-timeline-bar{ border-width:2px; } }
-@media (forced-colors: active){ .plc-timeline-bar__fill{ border:1px solid CanvasText; } .plc-kanban-card:focus-visible,.plc-timeline-bar:focus-visible{ outline:3px solid Highlight; } }
+@media (prefers-contrast: more){ .plc-kanban-card{ border-width:2px; } }
+@media (forced-colors: active){ .plc-kanban-card:focus-visible{ outline:3px solid Highlight; } }
 
 /* === Family UI conformance (FM-02/05/06/07) === */
 .plc-segmented { display:inline-flex; border:1px solid var(--plc-border-strong); border-radius:var(--plc-radius-pill); overflow:hidden; flex-wrap:wrap; }
@@ -780,7 +817,6 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 .plc-board-tile__badges { display:flex; flex-wrap:wrap; gap:var(--plc-space-1); }
 .plc-dashboard-new-board { margin-block-start:var(--plc-space-4); }
 .plc-loading { color:var(--plc-muted); }
-.plc-timeline-empty { display:flex; flex-direction:column; gap:var(--plc-space-2); }
 .plc-denied-card { max-width:42rem; }
 @media (max-width:768.98px){ .plc-board-toolbar { align-items:stretch; } .plc-segmented { width:100%; } .plc-segmented__item { flex:1; } .plc-attention-due { margin-inline-start:0; } }
 

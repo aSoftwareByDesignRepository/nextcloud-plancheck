@@ -542,8 +542,8 @@ function fillCardDialog(api2,c){
  var me=currentUid();
  if(canEdit){
   var toolbar=el('div',{class:'plc-card-detail__toolbar'},[]);
+  toolbar.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }}));
   toolbar.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Move card'),onclick:function(){ if(cardDlg&&cardDlg.api) cardDlg.api.close(); openMove(c); }}));
-  toolbar.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Edit card'),onclick:function(){ openCardEdit(c); }}));
   if(me){
    var mine=(c.assignees||[]).indexOf(me)>=0;
    var assignBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary','aria-pressed':mine?'true':'false',text:t('Assign to me')});
@@ -558,9 +558,47 @@ function fillCardDialog(api2,c){
   summary.appendChild(toolbar);
  }
  root.appendChild(summary);
+ /* Description: readable when present, editable in place when the role
+    allows it. The empty state is an affordance, not a heading plus a dead
+    sentence. PATCH carries the revision this dialog rendered, so a
+    concurrent change surfaces as 409 with the latest card. Title and meta
+    stay in the edit modal (kernel header surgery — deliberate scope cut). */
  var dsec=section(t('Description'));
- if(c.descriptionHtml) dsec.appendChild(el('div',{class:'plc-card-html',html:c.descriptionHtml}));
- else dsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No description yet.')}));
+ var descHtmlNode=null;
+ if(c.descriptionHtml){ descHtmlNode=el('div',{class:'plc-card-html',html:c.descriptionHtml}); dsec.appendChild(descHtmlNode); }
+ if(canEdit){
+  var descBtn=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-card-detail__add',text:c.descriptionHtml?t('Edit description'):t('Add description')});
+  descBtn.addEventListener('click',function(){
+   if(descHtmlNode) descHtmlNode.hidden=true;
+   descBtn.hidden=true;
+   var ta=el('textarea',{class:'plc-textarea',name:'descriptionMd',id:'plc-card-desc-'+c.id,rows:'5','aria-label':t('Description')});
+   ta.value=c.descriptionMd||'';
+   var save=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Save')});
+   var cancel=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Cancel')});
+   function submit(){
+    if(save.disabled) return;
+    save.disabled=true;
+    api('/cards/'+c.id,{method:'PATCH',json:{descriptionMd:ta.value===''?null:ta.value,expectedRevision:c.revision}}).then(function(){
+     announce(t('Description saved')); refreshCard(c.id); render();
+    }).catch(function(e){
+     save.disabled=false;
+     if(e.status===409){ announce(t('This card was changed. Showing latest.')); refreshCard(c.id); render(); }
+     else PLC.handleError(e);
+    });
+   }
+   save.addEventListener('click',submit);
+   cancel.addEventListener('click',function(){ refreshCard(c.id); });
+   ta.addEventListener('keydown',function(ev){
+    if(ev.key==='Enter'&&(ev.ctrlKey||ev.metaKey)){ ev.preventDefault(); submit(); }
+    else if(ev.key==='Escape'){ ev.preventDefault(); refreshCard(c.id); }
+   });
+   var wrap=el('div',{class:'plc-card-detail__editor'},[ta,el('p',{class:'plc-hint',text:t('Markdown is supported. Ctrl+Enter saves.')}),el('div',{class:'plc-card-detail__actions-row'},[cancel,save])]);
+   dsec.appendChild(wrap);
+   ta.focus();
+  });
+  /* The label carries the action: no extra row for an empty description. */
+  dsec.children[0].appendChild(descBtn);
+ } else if(!c.descriptionHtml) dsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No description yet.')}));
  /* Checklist — each item is a real <label> around its checkbox: the
     shared form-controls alignment only applies to label-wrapped
     checkboxes, and the label text is the control's accessible name
@@ -688,7 +726,7 @@ function fillCardDialog(api2,c){
  } else cmsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No comments yet.')}));
  if(canEdit||c.role==='viewer'){
   var taId='plc-card-comment-'+c.id;
-  var ta=el('textarea',{id:taId,class:'plc-textarea',rows:'3',placeholder:t('Write a comment…')});
+  var ta=el('textarea',{id:taId,class:'plc-textarea',rows:'2',placeholder:t('Write a comment…')});
   var postBtn=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Comment'),onclick:function(){ if(!ta.value.trim()){ ta.focus(); return; } postBtn.disabled=true; api('/cards/'+c.id+'/comments',{method:'POST',json:{body:ta.value}}).then(function(){ refreshCard(c.id); }).catch(function(e){ postBtn.disabled=false; PLC.handleError(e); }); }}); postBtn.disabled=true;
   ta.addEventListener('input',function(){ postBtn.disabled=!ta.value.trim(); });
   var mentionHost=el('div',{class:'plc-mention-picker',hidden:'1'});
@@ -730,14 +768,25 @@ function fillCardDialog(api2,c){
    linkRow.appendChild(delLink);
    lsec.appendChild(linkRow);
   });
-  var ltId='plc-card-link-target-'+c.id, lidId='plc-card-link-id-'+c.id;
+  var ltId='plc-card-link-target-'+c.id, lidId='plc-card-link-id-'+c.id, lidHintId=lidId+'-hint', lidErrId=lidId+'-error';
   var lt=el('select',{id:ltId,class:'plc-select'}); [['projectcheck','project','Project (ProjectCheck)'],['ticketcheck','ticket','Ticket (TicketCheck)'],['customercheck','customer','Customer (CustomerCheck)']].forEach(function(x){ lt.appendChild(el('option',{value:x[0]+':'+x[1],text:t(x[2])})); });
-  var lid=el('input',{type:'text',id:lidId,class:'plc-input',autocomplete:'off'});
+  var lid=el('input',{type:'text',id:lidId,class:'plc-input',autocomplete:'off',inputmode:'numeric',pattern:'[0-9]*','aria-describedby':lidHintId});
+  var lidErr=el('p',{class:'plc-field-error',id:lidErrId,role:'alert',hidden:'1'});
+  var lidHint=el('p',{class:'plc-hint',id:lidHintId,text:t('The number shown in the linked app.')});
   var lb=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Link'),onclick:function(){ var parts=lt.value.split(':'); lb.disabled=true; api('/cards/'+c.id+'/links',{method:'POST',json:{targetApp:parts[0],targetType:parts[1],targetId:lid.value.trim()}}).then(function(){ refreshCard(c.id); }).catch(function(e){ lb.disabled=false; PLC.handleError(e); }); }}); lb.disabled=true;
-  lid.addEventListener('input',function(){ lb.disabled=!lid.value.trim(); });
+  function syncLink(){
+   var v=lid.value.trim(), ok=/^\d+$/.test(v), bad=v!==''&&!ok;
+   lb.disabled=!ok;
+   lid.setAttribute('aria-invalid',bad?'true':'false');
+   lid.setAttribute('aria-describedby',bad?lidErrId:lidHintId);
+   lidErr.hidden=!bad;
+   lidErr.textContent=bad?t('Use the number shown in the linked app.'):'';
+   lidHint.hidden=bad;
+  }
+  lid.addEventListener('input',syncLink);
   lsec.appendChild(el('div',{class:'plc-card-detail__link-form'},[
-   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':ltId,text:t('Target')}),lt]),
-   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':lidId,text:t('Target ID')}),lid,el('p',{class:'plc-hint',text:t('Enter the ID of the existing object.')})]),
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':ltId,text:t('Item type')}),lt]),
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':lidId,text:t('Item ID')}),lid,lidErr,lidHint]),
    lb
   ]));
   ldet.appendChild(lsec);
