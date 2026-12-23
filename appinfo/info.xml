@@ -133,6 +133,9 @@ Temel pano AGPL kapsamında ücretsizdir. Lisanslı yüzeyler konuk portalı, ka
  <dependencies><nextcloud min-version="30" max-version="35"/></dependencies>
  <background-jobs><job>OCA\PlanCheck\BackgroundJob\CleanupJob</job><job>OCA\PlanCheck\BackgroundJob\DueReminderJob</job></background-jobs>
 	<repair-steps>
+		<pre-migration>
+			<step>OCA\PlanCheck\Repair\VerifyDeployedTree</step>
+		</pre-migration>
   <pre-migration><step>OCA\PlanCheck\Repair\BackupBeforeUpdate</step></pre-migration>
   <post-migration><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></post-migration>
   <install><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></install>

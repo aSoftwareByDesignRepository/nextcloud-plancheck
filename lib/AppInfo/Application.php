@@ -2,11 +2,14 @@
 declare(strict_types=1);
 namespace OCA\PlanCheck\AppInfo;
 use OCA\PlanCheck\Service\CsrfTokenValidator; use OCA\PlanCheck\Support\NavGate;
+use OCA\PlanCheck\Repair\VerifyDeployedTree;
 use OCP\AppFramework\App; use OCP\AppFramework\Bootstrap\{IBootContext,IBootstrap,IRegistrationContext};
 class Application extends App implements IBootstrap {
  public const APP_ID='plancheck';
  public function __construct(array $urlParams=[]){ parent::__construct(self::APP_ID,$urlParams); }
  public function register(IRegistrationContext $ctx): void {
+   // Deployed-tree guard: verify the uploaded file tree before migrations run.
+   $ctx->registerService(VerifyDeployedTree::class, fn($c)=>new VerifyDeployedTree());
    // Middleware order: ApiException FIRST (consulted last in afterException).
    $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\ApiExceptionMiddleware::class);
    $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\AppAccessMiddleware::class);
