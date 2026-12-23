@@ -135,8 +135,8 @@ Temel pano AGPL kapsamında ücretsizdir. Lisanslı yüzeyler konuk portalı, ka
 	<repair-steps>
 		<pre-migration>
 			<step>OCA\PlanCheck\Repair\VerifyDeployedTree</step>
+			<step>OCA\PlanCheck\Repair\BackupBeforeUpdate</step>
 		</pre-migration>
-  <pre-migration><step>OCA\PlanCheck\Repair\BackupBeforeUpdate</step></pre-migration>
   <post-migration><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></post-migration>
   <install><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></install>
   <uninstall><step>OCA\PlanCheck\Repair\UninstallDropTables</step><step>OCA\PlanCheck\Repair\UninstallAgentTables</step></uninstall>
