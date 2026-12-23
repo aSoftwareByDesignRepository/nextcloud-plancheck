@@ -2,14 +2,25 @@
 declare(strict_types=1);
 namespace OCA\PlanCheck\AppInfo;
 use OCA\PlanCheck\Service\CsrfTokenValidator; use OCA\PlanCheck\Support\NavGate;
+use OCA\PlanCheck\Repair\BackupBeforeUpdate;
+use OCA\PlanCheck\Repair\EnsureAgentTables;
+use OCA\PlanCheck\Repair\EnsureSchema;
+use OCA\PlanCheck\Repair\UninstallAgentTables;
+use OCA\PlanCheck\Repair\UninstallDropTables;
 use OCA\PlanCheck\Repair\VerifyDeployedTree;
 use OCP\AppFramework\App; use OCP\AppFramework\Bootstrap\{IBootContext,IBootstrap,IRegistrationContext};
 class Application extends App implements IBootstrap {
  public const APP_ID='plancheck';
  public function __construct(array $urlParams=[]){ parent::__construct(self::APP_ID,$urlParams); }
  public function register(IRegistrationContext $ctx): void {
-   // Deployed-tree guard: verify the uploaded file tree before migrations run.
+   // Repair steps: explicit registration with full constructor args
+   // (repair-step-di rule: never rely on autowiring here).
    $ctx->registerService(VerifyDeployedTree::class, fn($c)=>new VerifyDeployedTree());
+   $ctx->registerService(BackupBeforeUpdate::class, fn($c)=>new BackupBeforeUpdate($c->get(\OCP\IDBConnection::class), $c->get(\OCP\Files\AppData\IAppDataFactory::class), $c->get(\Psr\Log\LoggerInterface::class)));
+   $ctx->registerService(EnsureSchema::class, fn($c)=>new EnsureSchema($c->get(\OCP\IDBConnection::class), $c->get(\OCP\IConfig::class), $c->get(\Psr\Log\LoggerInterface::class)));
+   $ctx->registerService(EnsureAgentTables::class, fn($c)=>new EnsureAgentTables($c->get(\OCP\IDBConnection::class)));
+   $ctx->registerService(UninstallDropTables::class, fn($c)=>new UninstallDropTables($c->get(\OCP\IDBConnection::class), $c->get(\OCP\IConfig::class), $c->get(\OCP\Files\AppData\IAppDataFactory::class)));
+   $ctx->registerService(UninstallAgentTables::class, fn($c)=>new UninstallAgentTables($c->get(\OCP\IDBConnection::class)));
    // Middleware order: ApiException FIRST (consulted last in afterException).
    $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\ApiExceptionMiddleware::class);
    $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\AppAccessMiddleware::class);
@@ -28,8 +39,6 @@ class Application extends App implements IBootstrap {
    // _shared/agent-auth pack — scoped AI-agent tokens (FM-OV-10, suite MCP
    // contract). The middleware verifies token, seat, scope, confirm gate
    // and mutation budget before a tool route runs.
-   $ctx->registerService(\OCA\PlanCheck\Repair\EnsureAgentTables::class, fn($c)=>new \OCA\PlanCheck\Repair\EnsureAgentTables($c->get(\OCP\IDBConnection::class)));
-   $ctx->registerService(\OCA\PlanCheck\Repair\UninstallAgentTables::class, fn($c)=>new \OCA\PlanCheck\Repair\UninstallAgentTables($c->get(\OCP\IDBConnection::class)));
    $ctx->registerService(\OCA\PlanCheck\Agent\AgentManifest::class, fn($c)=>new \OCA\PlanCheck\Agent\AgentManifest(self::APP_ID,\dirname(__DIR__,2).'/appinfo/agent-manifest.json'));
    $ctx->registerService(\OCA\PlanCheck\Agent\AgentSeatGate::class, fn($c)=>new \OCA\PlanCheck\Agent\PlanCheckAgentSeatGate($c->get(\OCA\PlanCheck\Service\LicenseService::class)));
    $ctx->registerService(\OCA\PlanCheck\Agent\AgentAccessGate::class, fn($c)=>new \OCA\PlanCheck\Agent\PlanCheckAgentAccessGate($c->get(\OCA\PlanCheck\Service\PermissionService::class)));
