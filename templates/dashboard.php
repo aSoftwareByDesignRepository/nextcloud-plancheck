@@ -35,7 +35,7 @@
 		</div>
 		<div id="plc-board-grid" class="plc-card-grid"></div>
 		<p id="plc-boards-empty-filter" class="plc-hint" hidden><?php p($l->t('No boards match this filter.')); ?></p>
-		<p class="plc-dashboard-new-board"><button type="button" class="plc-btn plc-btn--primary" id="plc-new-board-btn"><?php p($l->t('New board')); ?></button></p>
+		<p class="plc-dashboard-new-board"><button type="button" class="plc-btn plc-btn--primary" id="plc-new-board-btn"><?php p($l->t('New board')); ?></button> <button type="button" class="plc-btn plc-btn--secondary" id="plc-new-from-template-btn"><?php p($l->t('New from template')); ?></button></p>
 	</section>
 
 	<div id="plc-dashboard-empty" class="plc-empty-state" hidden>

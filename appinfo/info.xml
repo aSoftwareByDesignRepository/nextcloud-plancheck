@@ -12,7 +12,13 @@
 	<summary lang="nb">Kanban-tavler inne i Nextcloud, med tidsbooking i ProjectCheck, gjesteportal og beviskjede.</summary>
 	<summary lang="ru">Канбан доски в Nextcloud с учётом времени ProjectCheck, гостевым порталом и цепочкой доказательств</summary>
 	<summary lang="pl">Tablice Kanban wewnątrz Nextcloud, z księgowaniem czasu do ProjectCheck, portalem gościa i łańcuchem dowodowym.</summary>
-	<description lang="pl"><![CDATA[
+	<summary lang="it">Board Kanban in Nextcloud con registrazione del tempo in ProjectCheck, portale ospiti e catena di prove.</summary>
+ <summary lang="es">Tableros Kanban dentro de Nextcloud, con registro de tiempo de ProjectCheck, portal de invitados y cadena de evidencias.</summary>
+	<summary lang="zh-hant">在您的 Nextcloud 使用看板，包含 ProjectCheck 工時登錄、訪客入口與證據鏈。</summary>
+	<summary lang="sv">Kanban-tavlor inne i Nextcloud, med tidbokning till ProjectCheck, gästportal och beviskedja.</summary>
+	<summary lang="tr">Nextcloud içinde Kanban panoları: ProjectCheck zaman kaydı, konuk portalı ve kanıt zinciri dahildir</summary>
+	<summary lang="pt-br">Quadros Kanban no Nextcloud com horas lançadas no ProjectCheck, portal para convidados e cadeia de evidências</summary>
+ <description lang="pl"><![CDATA[
 # PlanCheck
 
 Tablice, kolumny i karty wewnątrz Nextcloud udostępnia się użytkownikom i grupom. Czas księguje się bezpośrednio do ProjectCheck. Portal gościa obsługuje współpracowników zewnętrznych. Opcjonalny dziennik dowodowy połączony łańcuchem hashy dokumentuje zmiany w sposób weryfikowalny.
@@ -54,12 +60,7 @@ Gratis AGPL kjerne-tavle. Lisensierte overflater: gjesteportal, beviskjede og f�
 
 Ядро доски бесплатно под AGPL. Лицензируемые поверхности это гостевой портал, цепочка доказательств и приложение компаньон.
 ]]></description>
-	<summary lang="it">Board Kanban in Nextcloud con registrazione del tempo in ProjectCheck, portale ospiti e catena di prove.</summary>
- <summary lang="es">Tableros Kanban dentro de Nextcloud, con registro de tiempo de ProjectCheck, portal de invitados y cadena de evidencias.</summary>
-	<summary lang="zh-hant">在您的 Nextcloud 使用看板，包含 ProjectCheck 工時登錄、訪客入口與證據鏈。</summary>
-	<summary lang="sv">Kanban-tavlor inne i Nextcloud, med tidbokning till ProjectCheck, gästportal och beviskedja.</summary>
-	<summary lang="tr">Nextcloud içinde Kanban panoları: ProjectCheck zaman kaydı, konuk portalı ve kanıt zinciri dahildir</summary>
- <description><![CDATA[# PlanCheck
+	<description><![CDATA[# PlanCheck
 
 Boards, columns and cards inside your Nextcloud, shareable with users and groups. Book time directly into ProjectCheck. A guest portal serves external collaborators. An optional hash-chained evidence log documents changes in a verifiable way.
 
@@ -124,24 +125,24 @@ Panolar, sütunlar ve kartlar Nextcloud'unuzun içindedir, kullanıcılar ve gru
 
 Temel pano AGPL kapsamında ücretsizdir. Lisanslı yüzeyler konuk portalı, kanıt zinciri ve eşlik uygulamasıdır.
 	]]></description>
+	<description lang="pt-br"><![CDATA[O PlanCheck adiciona quadros, colunas e cartões ao Nextcloud e os conecta ao restante da família Check. As horas lançadas em um cartão entram nos orçamentos do ProjectCheck, tickets podem se tornar cartões e cada alteração pode ser gravada em um registro à prova de adulteração. Convidados podem trabalhar por um portal sem conta completa. O aplicativo web é AGPL-3.0-or-later; o portal para convidados é um recurso licenciado.]]></description>
 <version>0.1.0</version><licence>agpl</licence>
  <author mail="info@software-by-design.de" homepage="https://software-by-design.de">Alexander Mäule</author>
  <namespace>PlanCheck</namespace><category>organization</category>
  <bugs>https://github.com/aSoftwareByDesignRepository/nextcloud-plancheck/issues</bugs>
  <dependencies><nextcloud min-version="30" max-version="35"/></dependencies>
- <repair-steps>
-  <install><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></install>
-  <post-migration><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></post-migration>
+ <background-jobs><job>OCA\PlanCheck\BackgroundJob\CleanupJob</job><job>OCA\PlanCheck\BackgroundJob\DueReminderJob</job></background-jobs>
+	<repair-steps>
   <pre-migration><step>OCA\PlanCheck\Repair\BackupBeforeUpdate</step></pre-migration>
+  <post-migration><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></post-migration>
+  <install><step>OCA\PlanCheck\Repair\EnsureSchema</step><step>OCA\PlanCheck\Repair\EnsureAgentTables</step></install>
   <uninstall><step>OCA\PlanCheck\Repair\UninstallDropTables</step><step>OCA\PlanCheck\Repair\UninstallAgentTables</step></uninstall>
  </repair-steps>
- <settings><admin>OCA\PlanCheck\Settings\AdminSettings</admin><personal>OCA\PlanCheck\Settings\PersonalSettings</personal></settings>
- <activity><providers><provider>OCA\PlanCheck\Activity\Provider</provider></providers></activity>
- <search><provider>OCA\PlanCheck\Search\CardSearchProvider</provider></search>
- <background-jobs><job>OCA\PlanCheck\BackgroundJob\CleanupJob</job><job>OCA\PlanCheck\BackgroundJob\DueReminderJob</job></background-jobs>
-	<commands>
+ <commands>
 		<command>OCA\PlanCheck\Command\ConfigExportCommand</command>
 		<command>OCA\PlanCheck\Command\ConfigImportCommand</command>
 		<command>OCA\PlanCheck\Command\ConfigReconcileCommand</command>
 	</commands>
-</info>
+<settings><admin>OCA\PlanCheck\Settings\AdminSettings</admin><personal>OCA\PlanCheck\Settings\PersonalSettings</personal></settings>
+ <activity><providers><provider>OCA\PlanCheck\Activity\Provider</provider></providers></activity>
+ </info>

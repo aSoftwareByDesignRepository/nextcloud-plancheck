@@ -9,16 +9,19 @@ use OCA\PlanCheck\Db\Board;
 use OCA\PlanCheck\Db\Card;
 use OCA\PlanCheck\Db\CardAssignee;
 use OCA\PlanCheck\Db\CardAssigneeMapper;
+use OCA\PlanCheck\Db\CardDepMapper;
 use OCA\PlanCheck\Db\CardLabelMapper;
 use OCA\PlanCheck\Db\CardMapper;
 use OCA\PlanCheck\Db\CheckItem;
 use OCA\PlanCheck\Db\CheckItemMapper;
 use OCA\PlanCheck\Db\ColumnEntity;
+use OCA\PlanCheck\Db\PlcCommentMapper;
 use OCA\PlanCheck\Db\TimeBookingMapper;
 use OCA\PlanCheck\Exception\NotFoundException;
 use OCA\PlanCheck\Exception\RevisionConflictException;
 use OCA\PlanCheck\Exception\ValidationException;
 use OCA\PlanCheck\Support\PositionCalculator;
+use OCA\PlanCheck\Support\Recurrence;
 use OCP\IDBConnection;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Lock\ILockingProvider;
@@ -35,7 +38,7 @@ class CardService
 	public const MAX_CARDS_PER_BOARD = 5000;
 
 	/** Fields a PATCH may touch — everything else is server-owned (§12). */
-	public const PATCHABLE_FIELDS = ['title', 'description_md', 'start_at', 'due_at', 'est_minutes', 'color_key'];
+	public const PATCHABLE_FIELDS = ['title', 'description_md', 'start_at', 'due_at', 'est_minutes', 'color_key', 'blocked', 'blocked_reason', 'recurrence'];
 
 	public function __construct(
 		private readonly CardMapper $cardMapper,
@@ -46,11 +49,14 @@ class CardService
 		private readonly ActivityService $activity,
 		private readonly TimeBookingMapper $bookingMapper,
 		private readonly AttachmentMapper $attachmentMapper,
+		private readonly PlcCommentMapper $commentMapper,
 		private readonly NotificationService $notifications,
+		private readonly WatcherService $watchers,
 		private readonly IUserManager $userManager,
 		private readonly ITimeFactory $timeFactory,
 		private readonly ILockingProvider $locking,
 		private readonly IDBConnection $db,
+		private readonly CardDepMapper $depMapper,
 	) {
 	}
 
@@ -171,6 +177,35 @@ class CardService
 				if (array_key_exists('color_key', $fields)) {
 					$card->setColorKey($fields['color_key'] === null ? null : (string)$fields['color_key']);
 				}
+				if (array_key_exists('recurrence', $fields)) {
+					$rule = $fields['recurrence'];
+					if ($rule !== null && !is_string($rule)) {
+						throw new ValidationException(['recurrence' => 'recurrence_invalid']);
+					}
+					try {
+						$card->setRecurrence(Recurrence::canonical($rule === null ? null : (string)$rule));
+					} catch (\InvalidArgumentException) {
+						throw new ValidationException(['recurrence' => 'recurrence_invalid']);
+					}
+				}
+				$blockedTransition = null;
+				if (array_key_exists('blocked', $fields) || array_key_exists('blocked_reason', $fields)) {
+					$wasBlocked = (int)$card->getBlocked() === 1;
+					$blocked = array_key_exists('blocked', $fields) ? (bool)$fields['blocked'] : $wasBlocked;
+					$reason = array_key_exists('blocked_reason', $fields) ? $fields['blocked_reason'] : $card->getBlockedReason();
+					if ($reason !== null) {
+						$reason = trim((string)$reason);
+						if ($reason === '') { $reason = null; }
+					}
+					if ($reason !== null && mb_strlen($reason) > 190) {
+						throw new ValidationException(['blocked_reason' => 'blocked_reason_invalid']);
+					}
+					if (!$blocked) { $reason = null; $card->setBlockedAt(null); }
+					elseif (!$wasBlocked) { $card->setBlockedAt($this->now()); }
+					$card->setBlocked($blocked ? 1 : 0);
+					$card->setBlockedReason($blocked ? $reason : null);
+					if ($blocked !== $wasBlocked) { $blockedTransition = $blocked ? 'card_blocked' : 'card_unblocked'; }
+				}
 				$card->setRevision((int)$card->getRevision() + 1);
 				$card->setUpdatedAt($this->now());
 				$card = $this->cardMapper->update($card);
@@ -178,7 +213,14 @@ class CardService
 					'fields' => array_keys($fields),
 					'revision' => (int)$card->getRevision(),
 				]);
+				if ($blockedTransition !== null) {
+					$this->activity->record($board, (int)$card->getId(), $actorUid, $blockedTransition, ['reason' => $card->getBlockedReason()]);
+				}
 				$this->db->commit();
+				/* S4 (FM-CO-02): only title/due/description changes notify. */
+				if (array_intersect(['title', 'description_md', 'due_at'], array_keys($fields)) !== []) {
+					$this->notifications->watcherEvent($board, $card, $actorUid, 'card_updated', $this->watchers->watcherUids($card));
+				}
 				return $card;
 			} catch (\Throwable $e) {
 				$this->db->rollback();
@@ -224,6 +266,13 @@ class CardService
 				$position = $this->positionAtIndex($siblings, $insertIndex, $destColumnId !== (int)$card->getColumnId() || true);
 
 				$oldColumnId = (int)$card->getColumnId();
+				$oldColumn = null;
+				try {
+					$oldColumn = $this->columns->columnOr404($oldColumnId, (int)$board->getId());
+				} catch (\Throwable) {
+					// A card in a vanished column has no "came from" state to
+					// recur from; the move itself still proceeds.
+				}
 				$card->setColumnId($destColumnId);
 				$card->setBoardId((int)$board->getId());
 				$card->setPosition($position);
@@ -247,6 +296,15 @@ class CardService
 						'count' => count($destCards),
 					]);
 				}
+				/* S8 (FM-DP-03): completing a recurring card mints the next
+				   occurrence in the column it came from. Runs in this
+				   transaction: a failed recurrence rolls the move back (loud,
+				   never a silent drop). Entering done only - a move between
+				   two done columns is not a new completion. */
+				if ($oldColumn !== null && $card->getRecurrence() !== null
+					&& $this->isDoneColumn($dest) && !$this->isDoneColumn($oldColumn)) {
+					$this->createNextOccurrence($card, $board, $oldColumn, $actorUid);
+				}
 				$this->db->commit();
 			} catch (\Throwable $e) {
 				$this->db->rollback();
@@ -256,6 +314,7 @@ class CardService
 			$this->locking->releaseLock($lockKey, ILockingProvider::LOCK_EXCLUSIVE);
 		}
 
+		$this->notifications->watcherEvent($board, $card, $actorUid, 'card_moved', $this->watchers->watcherUids($card));
 		return ['card' => $card, 'wipExceeded' => $wipExceeded, 'columnId' => $destColumnId];
 	}
 
@@ -276,6 +335,20 @@ class CardService
 				$fresh->setUpdatedAt($this->now());
 				$fresh = $this->cardMapper->update($fresh);
 				$this->activity->record($board, (int)$fresh->getId(), $actorUid, 'card_archived', []);
+				/* S8 (FM-DP-04): an archived card's dependency edges go with it. */
+				$this->depMapper->deleteByCard((int)$fresh->getId());
+				/* S8 (FM-DP-03): an archived recurring card also mints its next
+				   occurrence, in the column it was archived from. */
+				if ($fresh->getRecurrence() !== null) {
+					try {
+						$column = $this->columns->columnOr404((int)$fresh->getColumnId(), (int)$board->getId());
+					} catch (\Throwable) {
+						$column = null;
+					}
+					if ($column !== null) {
+						$this->createNextOccurrence($fresh, $board, $column, $actorUid);
+					}
+				}
 				$this->db->commit();
 				return $fresh;
 			} catch (\Throwable $e) {
@@ -362,6 +435,7 @@ class CardService
 		}
 		foreach ($added as $newUid) {
 			if ($notify) { $this->notifications->cardAssigned($board, $card, $actorUid, $newUid); }
+			$this->watchers->autoWatch($card, $newUid);
 		}
 		return $card;
 	}
@@ -537,7 +611,11 @@ class CardService
 			$labelIds[(int)$l->getCardId()][] = (int)$l->getLabelId();
 		}
 		$booked = $this->bookingMapper->sumsByCardIds($ids);
+		/* S8 (FM-DP-04): dependency counts are batched (one grouped query per
+		   direction), never per card. */
+		$depCounts = $this->depMapper->countsByCardIds($ids);
 		$attachmentCounts = $this->attachmentMapper->countsByCardIds($ids);
+		$commentCounts = $this->commentMapper->countsByCardIds($ids);
 		$doneMap = [];
 		if ($board !== null) {
 			try {
@@ -574,12 +652,111 @@ class CardService
 				'labelIds' => $labelIds[$cardId] ?? [],
 				'bookedMinutes' => (int)($booked[$cardId] ?? 0),
 				'attachmentCount' => (int)($attachmentCounts[$cardId] ?? 0),
+				'blocked' => (int)$card->getBlocked() === 1,
+				'blockedReason' => $card->getBlockedReason(),
+				'blockedAt' => $card->getBlockedAt(),
+				'recurrence' => $card->getRecurrence(),
+				'blockedByCount' => (int)($depCounts[$cardId]['blockedBy'] ?? 0),
+				'blocksCount' => (int)($depCounts[$cardId]['blocks'] ?? 0),
+				'commentCount' => (int)($commentCounts[$cardId] ?? 0),
 				'createdBy' => (string)$card->getCreatedBy(),
 				'createdAt' => $card->getCreatedAt(),
 				'updatedAt' => $card->getUpdatedAt(),
 			];
 		}
 		return $out;
+	}
+
+	/** The done rule the board renders: the explicit flag or the legacy title rule. */
+	private function isDoneColumn(?ColumnEntity $column): bool
+	{
+		if ($column === null) {
+			return false;
+		}
+		if ((int)$column->getIsDone() === 1) {
+			return true;
+		}
+		return preg_match('/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i', (string)$column->getTitle()) === 1;
+	}
+
+	/**
+	 * S8 (FM-DP-03): mint the next occurrence of a recurring card. Runs inside
+	 * the triggering mutation's transaction and board lock. The unique index
+	 * (recurrence_source_id, recurrence_index) is the idempotency authority: a
+	 * retried completion finds the already-created occurrence and returns it
+	 * instead of minting a duplicate. UNTIL (inclusive) stops the series.
+	 */
+	private function createNextOccurrence(Card $card, Board $board, ColumnEntity $column, string $actorUid): ?Card
+	{
+		try {
+			$parsed = Recurrence::parse($card->getRecurrence());
+		} catch (\InvalidArgumentException) {
+			return null; // stored rule outside the subset: never block the move
+		}
+		if ($parsed === null) {
+			return null;
+		}
+		$rootId = (int)($card->getRecurrenceSourceId() ?? $card->getId());
+		$index = (int)$card->getRecurrenceIndex() + 1;
+		$existing = $this->cardMapper->findNextOccurrence($rootId, $index);
+		if ($existing !== null) {
+			$card->setRecurrenceIndex($index);
+			$this->cardMapper->update($card);
+			return $existing;
+		}
+		$now = $this->now();
+		$nextDue = Recurrence::nextDue($parsed, $card->getDueAt(), $now);
+		if ($nextDue === null) {
+			return null;
+		}
+		$next = new Card();
+		$next->setBoardId((int)$board->getId());
+		$next->setColumnId((int)$column->getId());
+		$next->setTitle((string)$card->getTitle());
+		$next->setDescriptionMd($card->getDescriptionMd());
+		$next->setPosition($this->endPositionForColumn((int)$column->getId()));
+		$next->setStartAt(Recurrence::shiftStart($card->getStartAt(), $card->getDueAt(), $nextDue, $parsed));
+		$next->setDueAt($nextDue);
+		$next->setEstMinutes($card->getEstMinutes());
+		$next->setColorKey($card->getColorKey());
+		$next->setBlocked((int)$card->getBlocked());
+		$next->setBlockedReason($card->getBlockedReason());
+		$next->setBlockedAt($card->getBlockedAt());
+		$next->setRecurrence((string)$card->getRecurrence());
+		$next->setRecurrenceSourceId($rootId);
+		$next->setRecurrenceIndex($index);
+		$next->setRevision(1);
+		$next->setCreatedBy($actorUid);
+		$next->setCreatedAt($now);
+		$next->setUpdatedAt($now);
+		$next = $this->cardMapper->insert($next);
+		foreach ($this->assigneeMapper->findByCard((int)$card->getId()) as $assignee) {
+			$row = new \OCA\PlanCheck\Db\CardAssignee();
+			$row->setCardId((int)$next->getId());
+			$row->setUid((string)$assignee->getUid());
+			$this->assigneeMapper->insert($row);
+		}
+		foreach ($this->cardLabelMapper->findByCard((int)$card->getId()) as $label) {
+			$row = new \OCA\PlanCheck\Db\CardLabel();
+			$row->setCardId((int)$next->getId());
+			$row->setLabelId((int)$label->getLabelId());
+			$this->cardLabelMapper->insert($row);
+		}
+		foreach ($this->checkItemMapper->findByCard((int)$card->getId()) as $item) {
+			$row = new CheckItem();
+			$row->setCardId((int)$next->getId());
+			$row->setTitle((string)$item->getTitle());
+			$row->setIsDone(0);
+			$row->setPosition((int)$item->getPosition());
+			$this->checkItemMapper->insert($row);
+		}
+		$this->activity->record($board, (int)$card->getId(), $actorUid, 'card_recurred', [
+			'createdCardId' => (int)$next->getId(),
+			'index' => $index,
+		]);
+		$card->setRecurrenceIndex($index);
+		$this->cardMapper->update($card);
+		return $next;
 	}
 
 	/** @param list<Card> $siblings current dest-column cards (moved card excluded), position-sorted */

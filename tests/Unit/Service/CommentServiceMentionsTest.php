@@ -13,6 +13,7 @@ use OCA\PlanCheck\Service\CommentService;
 use OCA\PlanCheck\Service\HtmlSanitizerService;
 use OCA\PlanCheck\Service\MarkdownRenderer;
 use OCA\PlanCheck\Service\NotificationService;
+use OCA\PlanCheck\Service\WatcherService;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IUser;
 use OCP\IUserManager;
@@ -37,7 +38,7 @@ final class CommentServiceMentionsTest extends TestCase
 		$activity = $this->createMock(ActivityService::class);
 		$time = $this->createMock(ITimeFactory::class);
 		$time->method('getDateTime')->willReturn(new \DateTime('2026-12-21 10:00:00'));
-		return new CommentService($mapper, $sanitizer, $activity, $time, $markdown, $users, $notifications);
+		return new CommentService($mapper, $sanitizer, $activity, $time, $markdown, $users, $notifications, $this->createMock(WatcherService::class));
 	}
 
 	private function user(): IUser

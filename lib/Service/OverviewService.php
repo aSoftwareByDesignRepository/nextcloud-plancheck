@@ -93,7 +93,7 @@ class OverviewService {
 	public function overview(string $uid, string $view, ?string $personUid, int $windowDays, ?int $boardId): array {
 		$today = $this->time->getDateTime()->format('Y-m-d');
 		$generatedAt = $this->time->getDateTime()->format('Y-m-d H:i:s');
-		[$boards, $archivedHidden, $boardById, $roles] = $this->resolveBoards($uid, $boardId, $view === 'boards');
+		[$boards, $archivedHidden, $boardById, $roles] = $this->resolveBoards($uid, $boardId, in_array($view, ['boards', 'progress'], true));
 		$boardIds = array_keys($boardById);
 		$active = $this->loadActiveCards($boardIds, $boardById, $uid, $roles, $today);
 		$byId = [];
@@ -115,7 +115,20 @@ class OverviewService {
 			'totalMatching' => 0,
 			'truncated' => false,
 		];
+		/* S5 (FM-SG-02): blocked signal from the same role-scoped load. */
+		$blocked = array_values(array_filter($active, static fn (array $c): bool => !empty($c['blocked'])));
+		$envelope['blockedCount'] = count($blocked);
+		$envelope['blockedCards'] = array_map(static fn (array $c): array => [
+			'cardId' => (int)$c['id'], 'title' => (string)$c['title'],
+			'boardId' => (int)$c['boardId'], 'boardTitle' => (string)$c['boardTitle'],
+			'blockedReason' => $c['blockedReason'] !== null ? mb_substr((string)$c['blockedReason'], 0, 120) : null,
+		], array_slice($blocked, 0, 20));
 
+		if ($view === 'progress') {
+			$envelope['progress'] = $this->progressRows($boards, $roles, $today);
+			$envelope['totalMatching'] = count($envelope['progress']);
+			return $envelope;
+		}
 		if ($view === 'boards') {
 			$envelope['boards'] = $this->boardRollups($uid, $boards, $active, $roles);
 			$envelope['totals'] = $this->totals($active, $uid, $today);
@@ -235,6 +248,7 @@ class OverviewService {
 				'columnTitle' => $col !== null ? (string)$col->getTitle() : '',
 				'isDoneColumn' => false,
 				'title' => (string)$card->getTitle(),
+				'blocked' => (int)$card->getBlocked() === 1, 'blockedReason' => $card->getBlockedReason(),
 				'startAt' => $card->getStartAt(), 'dueAt' => $card->getDueAt(),
 				'estMinutes' => $card->getEstMinutes(), 'bookedMinutes' => $booked,
 				'checklist' => $checklist, 'assignees' => $assignees,
@@ -246,6 +260,68 @@ class OverviewService {
 			];
 		}
 		return $out;
+	}
+
+	/**
+	 * S6 (FM-SV-03): manager progress per board. Reuses the two batch reads
+	 * (cards + columns) from the request's board set, so the query count does
+	 * not grow with the number of boards. Definitions are fixed by the spec:
+	 * done = card in a column rendered as done (isDone OR the legacy title
+	 * rule); overdue = not done AND due_at < today; blocked = flag set;
+	 * wipBreaches = columns where count > wipLimit; donePercent rounds.
+	 *
+	 * @param list<\OCA\PlanCheck\Db\Board> $boards
+	 * @param array<int,?string> $roles
+	 * @return list<array{boardId:int,title:string,cards:int,done:int,overdue:int,blocked:int,wipBreaches:int,donePercent:int}>
+	 */
+	private function progressRows(array $boards, array $roles, string $today): array {
+		$managed = [];
+		foreach ($boards as $b) {
+			$role = $roles[(int)$b->getId()] ?? null;
+			if ($role !== null && PermissionService::rank((string)$role) >= PermissionService::rank('manager')) $managed[(int)$b->getId()] = $b;
+		}
+		if ($managed === []) return [];
+		$boardIds = array_keys($managed);
+		$cardRows = $this->cards->findByBoards($boardIds);
+		$colRows = $this->columns->findByBoards($boardIds);
+		$doneCol = []; $wipLimit = []; $colCount = [];
+		foreach ($colRows as $col) {
+			$cid = (int)$col->getId();
+			$doneCol[$cid] = (int)$col->getIsDone() === 1 || preg_match('/done|finished|complete|completed|erledigt|fertig|abgeschlossen/i', (string)$col->getTitle()) === 1;
+			$wipLimit[$cid] = $col->getWipLimit();
+		}
+		$per = [];
+		foreach ($boardIds as $bid) $per[$bid] = ['cards' => 0, 'done' => 0, 'overdue' => 0, 'blocked' => 0];
+		foreach ($cardRows as $card) {
+			$bid = (int)$card->getBoardId(); if (!isset($per[$bid])) continue;
+			$cid = (int)$card->getColumnId();
+			$per[$bid]['cards']++;
+			$isDone = $doneCol[$cid] ?? false;
+			if ($isDone) $per[$bid]['done']++;
+			elseif ($card->getDueAt() !== null && substr((string)$card->getDueAt(), 0, 10) < $today) $per[$bid]['overdue']++;
+			if ((int)$card->getBlocked() === 1) $per[$bid]['blocked']++;
+			$colCount[$cid] = ($colCount[$cid] ?? 0) + 1;
+		}
+		$breaches = [];
+		foreach ($colCount as $cid => $count) {
+			if ($wipLimit[$cid] !== null && $count > (int)$wipLimit[$cid]) {
+				$bid = 0;
+				foreach ($colRows as $col) { if ((int)$col->getId() === $cid) { $bid = (int)$col->getBoardId(); break; } }
+				$breaches[$bid] = ($breaches[$bid] ?? 0) + 1;
+			}
+		}
+		$out = [];
+		foreach ($managed as $bid => $board) {
+			$row = $per[$bid];
+			$out[] = [
+				'boardId' => $bid, 'title' => (string)$board->getTitle(),
+				'cards' => $row['cards'], 'done' => $row['done'], 'overdue' => $row['overdue'],
+				'blocked' => $row['blocked'], 'wipBreaches' => $breaches[$bid] ?? 0,
+				'donePercent' => $row['cards'] > 0 ? (int)round($row['done'] * 100 / $row['cards']) : 0,
+			];
+		}
+		usort($out, static fn (array $a, array $b): int => ($b['overdue'] <=> $a['overdue']) ?: strcasecmp($a['title'], $b['title']));
+		return array_slice($out, 0, 50);
 	}
 
 	/** Public DTO strip (drops internal sort keys). */

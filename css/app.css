@@ -536,6 +536,8 @@
    spacer pushes the buttons right), filters + count + clear own the
    second. Five pill groups cannot share one row with the actions. */
 .plc-board-filters-row { order:2; flex:1 1 100%; display:flex; flex-wrap:wrap; gap:var(--plc-space-3); align-items:flex-start; }
+/* Count + clear glue: the pair must never wrap apart into an orphaned button. */
+.plc-filter-meta { display:inline-flex; align-items:center; gap:var(--plc-space-3); min-height:var(--plc-touch); flex:0 0 auto; }
 .plc-board-toolbar label { display:flex; flex-direction:column; gap:var(--plc-space-1); font-size:var(--plc-fs-sm); color:var(--plc-muted); }
 .plc-board-selector { display:flex; flex-wrap:wrap; gap:var(--plc-space-2); }
 .plc-hint { color:var(--plc-muted); font-size:var(--plc-fs-sm); }
@@ -599,6 +601,9 @@
 .plc-kanban-card h4 { margin:0; font-size:var(--plc-fs-md); font-weight:600; line-height:var(--plc-line-tight); overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .plc-badge-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--plc-space-2); }
 .plc-badge .plc-icon { width:.875rem; height:.875rem; flex:0 0 auto; }
+/* Icon-only badges carry no text — pin them to the text-badge line box
+   (was ~21px vs 26px, visibly shorter in the same row). */
+#app-content.plc-app .plc-badge--icon { min-block-size:1.75rem; justify-content:center; }
 /* Label colour dots (LabelService COLOR_KEYS allowlist): colour is a
    redundant cue only — the label text always carries the meaning. */
 /* Scoped past badges.css (#content… .plc-badge__dot) which otherwise wins. */
@@ -634,6 +639,31 @@
 .plc-kanban-card--moved { animation:plc-card-moved 600ms ease-out; }
 @media (prefers-reduced-motion:reduce){ .plc-kanban-card--moved { animation:none; outline:2px solid var(--plc-primary); outline-offset:var(--plc-focus-offset); } }
 .plc-reduced-motion .plc-kanban-card--moved { animation:none; outline:2px solid var(--plc-primary); outline-offset:var(--plc-focus-offset); }
+/* S4 (FM-CO-03): the anchored comment from #card-<id>-comment-<id>. */
+.plc-comment--target { outline:2px solid var(--plc-primary); outline-offset:var(--plc-focus-offset); }
+/* S6 (FM-SV-01): saved-views disclosure - layout only, tokens only. */
+.plc-saved-views { margin-block-start:var(--plc-space-2); }
+.plc-saved-views__row { display:flex; align-items:center; gap:var(--plc-space-2); flex-wrap:wrap; }
+.plc-saved-views__save { display:flex; align-items:center; gap:var(--plc-space-2); flex-wrap:wrap; }
+.plc-saved-views__active { font-weight:600; }
+/* S7 (FM-PV-03): the collapse toggle points right when expanded. */
+.plc-column__collapse[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* S7 (FM-PV-01): calendar - table on desktop, agenda list at phone widths. */
+.plc-calendar__controls { display:flex; align-items:center; gap:var(--plc-space-2); flex-wrap:wrap; margin-block:var(--plc-space-3); }
+.plc-calendar__day { vertical-align:top; min-width:0; }
+.plc-calendar__day-head { display:flex; align-items:center; gap:var(--plc-space-1); margin-block-end:var(--plc-space-1); }
+.plc-calendar__day-num { font-weight:600; }
+.plc-calendar__agenda { display:none; }
+@media (max-width:768.98px){ .plc-calendar__table { display:none; } .plc-calendar__agenda { display:block; } }
+/* S6 (FM-SV-04): print the board, not the chrome. */
+@media print {
+ #app-navigation, .plc-board-toolbar, .plc-board-filters-row, #plc-saved-views, #plc-teacher,
+ .plc-column-switcher, .plc-column__menu-wrap, .plc-add-card, .plc-quick-add,
+ .plc-card-detail__toolbar, .plc-dialog__actions, .plc-dialog__close { display:none !important; }
+ .plc-kanban { display:block; }
+ .plc-column { break-inside:avoid; }
+ .plc-kanban-card { break-inside:avoid; }
+}
 #app-content.plc-app .plc-add-card { width:100%; border:1px dashed var(--plc-border-strong) !important; border-radius:var(--plc-radius-md); background:transparent; }
 #app-content.plc-app .plc-add-card:hover { border-color:var(--plc-primary) !important; background:var(--plc-bg-soft); }
 @media (prefers-reduced-motion:reduce){ .plc-kanban-card{transition:none;} .plc-kanban-card:hover{transform:none;} }
@@ -677,7 +707,8 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 .plc-card-detail__actions-row { display:flex; justify-content:flex-end; gap:var(--plc-space-2); flex-wrap:wrap; }
 .plc-card-detail__action-row { display:flex; flex-wrap:wrap; gap:var(--plc-space-2); }
 .plc-card-detail__link { margin:0; font-weight:600; overflow-wrap:anywhere; }
-.plc-card-detail__link-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--plc-space-3); }
+.plc-card-detail__link-form { display:flex; flex-wrap:wrap; align-items:flex-start; gap:var(--plc-space-3); }
+.plc-card-detail__link-form > .plc-btn { align-self:flex-end; }
 .plc-card-detail__link-form .plc-field { flex:1 1 10rem; min-width:0; }
 .plc-card-detail__booktime-slot:empty { display:none; }
 .plc-card-detail__booktime-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)); gap:var(--plc-space-3); padding:var(--plc-space-4); background:var(--plc-bg-soft); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); }
@@ -743,6 +774,9 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 #app-content.plc-app .plc-column-switcher__pill { min-height:var(--plc-touch); }
 .plc-column-switcher__pill[aria-pressed="true"] { background:var(--plc-primary); color:var(--plc-bg); border-color:var(--plc-primary); }
 @media (max-width:768.98px){ .plc-column-switcher { display:flex; gap:var(--plc-space-2); overflow-x:auto; padding-block:var(--plc-space-2); } }
+/* Right-edge fade while off-screen pills remain — the row ships no scrollbar,
+   so the fade is the only signal that more columns exist. */
+.plc-column-switcher--more { -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent); }
 @media (forced-colors: active){ .plc-column-switcher__pill[aria-pressed="true"] { outline:2px solid Highlight; outline-offset:-2px; } }
 .plc-stat { display:flex; flex-direction:column; gap:var(--plc-space-1); background:var(--plc-bg-card); border:1px solid var(--plc-border); border-radius:var(--plc-radius-md); padding:var(--plc-space-4); }
 .plc-stat__value { font-size:var(--plc-fs-2xl); font-weight:700; font-variant-numeric:var(--plc-tab-num); }
@@ -776,6 +810,12 @@ dialog.plc-dialog .plc-card-detail__title { margin:0; flex:1 1 auto; min-width:0
 .plc-timeline__track-fill { position:absolute; top:0; bottom:0; min-width:6px; background:color-mix(in srgb, var(--plc-primary) 55%, var(--plc-bg-card)); border-radius:var(--plc-radius-pill); }
 .plc-timeline__row--overdue .plc-timeline__track-fill { background:var(--plc-danger-fill,var(--color-element-error)); }
 .plc-timeline__track-today { position:absolute; top:-2px; bottom:-2px; width:2px; margin-inline-start:-1px; background:var(--plc-primary); opacity:.75; }
+/* S8 (FM-DP-04): dependency arrows are a decorative overlay - the text list carries the meaning and stays the accessible form. */
+#plc-timeline { position:relative; }
+.plc-timeline__deps { position:absolute; inset:0; overflow:visible; pointer-events:none; }
+.plc-timeline__dep-arrow { fill:none; stroke:var(--plc-primary); stroke-width:1.5; }
+.plc-timeline__dep-head { fill:var(--plc-primary); }
+.plc-timeline__deps-list { margin-block-start:var(--plc-space-4); }
 @media (max-width:480px){ .plc-timeline__row-dates { margin-inline-start:0; white-space:normal; } .plc-timeline__axis { height:2rem; } }
 @media (prefers-contrast: more){ .plc-timeline__row,.plc-timeline__track { border-width:2px; } }
 @media (forced-colors: active){ .plc-timeline__track-fill { background:Highlight; } .plc-timeline__track-today,.plc-timeline__today { background:CanvasText; } .plc-timeline__row:focus-visible { outline:3px solid Highlight; } }

@@ -28,7 +28,7 @@ class OverviewController extends Controller { use ApiTrait;
 	/** @return array{view:string,personUid:?string,windowDays:int,boardId:?int} */
 	public static function parseParams(mixed $view, mixed $personUid, mixed $windowDays, mixed $boardId, bool $myOnly = false): array {
 		$view = $view === null || $view === '' ? 'my' : $view;
-		if (!is_string($view) || !in_array($view, ['my', 'person', 'boards'], true) || ($myOnly && $view !== 'my')) {
+		if (!is_string($view) || !in_array($view, ['my', 'person', 'boards', 'progress'], true) || ($myOnly && $view !== 'my')) {
 			throw new ValidationException(['view' => 'view_invalid']);
 		}
 		$wd = 14;

@@ -28,6 +28,19 @@ class PlcCommentMapper extends QBMapper {
 		return (int)$qb->executeQuery()->fetchOne();
 	}
 
+	/** One grouped query for card-face comment counts (no per-card query). @param list<int> $cardIds @return array<int,int> */
+	public function countsByCardIds(array $cardIds): array {
+		if ($cardIds === []) { return []; }
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('card_id')->addSelect($qb->func()->count('*', 'c'))->from($this->getTableName())
+			->where($qb->expr()->in('card_id', $qb->createNamedParameter($cardIds, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT_ARRAY)))
+			->andWhere($qb->expr()->isNull('deleted_at'))->groupBy('card_id');
+		$res = $qb->executeQuery(); $out = [];
+		while ($row = $res->fetch()) { $out[(int)$row['card_id']] = (int)$row['c']; }
+		$res->closeCursor();
+		return $out;
+	}
+
 	public function find(int $id): PlcComment {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')->from($this->getTableName())->where($qb->expr()->eq('id', $qb->createNamedParameter($id, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)));

@@ -81,8 +81,16 @@ final class TransferManifest extends AbstractTransferManifest
 			'plc_cards' => ['class' => 'business', 'strategy' => 'seed-if-empty',
 				'fk' => ['board_id' => 'plc_boards', 'column_id' => 'plc_columns'],
 				'depends_on' => ['plc_boards', 'plc_columns'],
+				// S8 recurrence anchor: remapped with the card ids; an
+				// occurrence whose root is not in the bundle lands with a
+				// NULL anchor (fk_late semantics) instead of a dangling id.
+				'fk_late' => ['recurrence_source_id' => 'plc_cards'],
 				'uid_ref' => ['created_by']],
 			'plc_card_assignees' => ['class' => 'business', 'strategy' => 'upsert-natural-key',
+				'natural_key' => ['card_id', 'uid'],
+				'fk' => ['card_id' => 'plc_cards'], 'depends_on' => ['plc_cards'],
+				'uid_ref' => ['uid']],
+			'plc_card_watchers' => ['class' => 'business', 'strategy' => 'upsert-natural-key',
 				'natural_key' => ['card_id', 'uid'],
 				'fk' => ['card_id' => 'plc_cards'], 'depends_on' => ['plc_cards'],
 				'uid_ref' => ['uid']],
@@ -103,6 +111,14 @@ final class TransferManifest extends AbstractTransferManifest
 				'natural_key' => ['card_id', 'target_app', 'target_type', 'target_id'],
 				'fk' => ['card_id' => 'plc_cards'], 'depends_on' => ['plc_cards'],
 				'uid_ref' => ['created_by']],
+
+			// S8 (FM-DP-04): card dependencies are board data. board_id is
+			// recomputed through the FK map; a row whose cards are missing
+			// is skipped by the engine like any unresolved FK.
+			'plc_card_deps' => ['class' => 'business', 'strategy' => 'upsert-natural-key',
+				'natural_key' => ['from_card_id', 'to_card_id'],
+				'fk' => ['board_id' => 'plc_boards', 'from_card_id' => 'plc_cards', 'to_card_id' => 'plc_cards'],
+				'depends_on' => ['plc_boards', 'plc_cards']],
 
 			// ══ activity + evidence chain ══
 			// actor_uid verbatim (may carry the 'guest' marker). card_id is
@@ -127,6 +143,14 @@ final class TransferManifest extends AbstractTransferManifest
 			'plc_time_bookings' => ['class' => 'internal'],
 			// Import dedupe hashes — per-instance.
 			'plc_imports' => ['class' => 'internal'],
+			// Personal saved views are user preferences (same class as the
+			// notification opt-out): excluded from board transfer on purpose.
+			// A deleted user's rows are removed by SavedViewUserDeletedListener.
+			'plc_saved_views' => ['class' => 'internal'],
+			// Personal templates are user preferences like saved views:
+			// excluded from board transfer; TemplateUserDeletedListener
+			// removes them with the account.
+			'plc_templates' => ['class' => 'internal'],
 		]);
 	}
 }

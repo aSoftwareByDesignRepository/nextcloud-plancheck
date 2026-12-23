@@ -31,6 +31,30 @@ function openNewBoard(){
   });
 }
 
+function openFromTemplate(){
+  PLC.api('/templates').then(function(d){
+    var boardTpls=(d.templates||[]).filter(function(x){ return x.kind==='board'; });
+    var host=el('div',{class:'plc-form'},[]);
+    if(!boardTpls.length){
+      host.appendChild(el('p',{class:'plc-hint',text:t('No board templates yet. Save a board as a template first.')}));
+    } else {
+      var selId='plc-board-template-select';
+      var sel=el('select',{id:selId,class:'plc-select'});
+      boardTpls.forEach(function(x){ sel.appendChild(el('option',{value:String(x.id),text:x.name})); });
+      var apply=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Create board')});
+      apply.addEventListener('click',function(){
+        apply.disabled=true;
+        PLC.api('/templates/'+sel.value+'/apply-board',{method:'POST'}).then(function(r){
+          if(r&&r.board&&r.board.id) location.href=boardUrl(r.board.id);
+        }).catch(function(e){ apply.disabled=false; PLC.handleError(e); });
+      });
+      host.appendChild(el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':selId,text:t('Board template')}),sel]));
+      host.appendChild(apply);
+    }
+    PLC.openDialog({title:t('New from template'),body:host,hideSubmit:true,cancelLabel:t('Close')});
+  }).catch(PLC.handleError);
+}
+
 function filteredBoards(){
   if(currentFilter==='owned') return allBoards.filter(function(b){ return b.role==='owner'; });
   if(currentFilter==='shared') return allBoards.filter(function(b){ return b.role && b.role!=='owner'; });
@@ -242,6 +266,7 @@ function load(){
 }
 
 var nb=$('plc-new-board-btn'); if(nb) nb.addEventListener('click',openNewBoard);
+var nft=$('plc-new-from-template-btn'); if(nft) nft.addEventListener('click',openFromTemplate);
 var cf=$('plc-create-first-board'); if(cf) cf.addEventListener('click',openNewBoard);
 /* Radio-group keyboard contract: arrows move selection, Home/End jump. */
 var boardPills=$('plc-board-pills');

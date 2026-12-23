@@ -40,7 +40,8 @@ final class NotificationServiceTest extends TestCase
 		$this->card->setTitle(str_repeat('A', 200));
 	}
 
-	private function service(?string $role, string $optout = '0'): NotificationService
+	/** @param (\Closure(string):?string)|null $role @param (\Closure(string):string)|string $optout */
+	private function service(mixed $role, mixed $optout = '0'): NotificationService
 	{
 		$notification = $this->createMock(INotification::class);
 		$notification->method('setApp')->willReturn($notification);
@@ -63,10 +64,14 @@ final class NotificationServiceTest extends TestCase
 			->disableOriginalConstructor()
 			->onlyMethods(['effectiveRole'])
 			->getMock();
-		$perms->method('effectiveRole')->willReturn($role);
+		$perms->method('effectiveRole')->willReturnCallback(static function (string $uid) use ($role): ?string {
+			return $role instanceof \Closure ? $role($uid) : $role;
+		});
 
 		$config = $this->createMock(IConfig::class);
-		$config->method('getUserValue')->willReturn($optout);
+		$config->method('getUserValue')->willReturnCallback(static function (string $uid) use ($optout): string {
+			return $optout instanceof \Closure ? $optout($uid) : $optout;
+		});
 
 		$cache = $this->createMock(ICache::class);
 		$cache->method('get')->willReturnCallback(function (string $key) {
@@ -125,5 +130,35 @@ final class NotificationServiceTest extends TestCase
 		}
 		self::assertSame([true, true, true, true, true, false], $results);
 		self::assertSame(5, $this->notifyCalls);
+	}
+
+	public function testWatcherFanOutIsBoundedAtFiveHundredWatchers(): void
+	{
+		$svc = $this->service(
+			static fn (string $uid): ?string => $uid === 'roleless' ? null : 'viewer',
+			static fn (string $uid): string => $uid === 'opted-out' ? '1' : '0',
+		);
+		$uids = [];
+		for ($i = 0; $i < 500; $i++) {
+			$uids[] = 'watcher' . $i;
+		}
+		$uids[] = 'alice';      // the actor never notifies themselves
+		$uids[] = 'opted-out';  // per-member opt-out
+		$uids[] = 'roleless';   // no effective board role (NN-09)
+		$svc->watcherEvent($this->board, $this->card, 'alice', 'card_moved', $uids);
+		self::assertSame(500, $this->notifyCalls, 'exactly one notification per eligible watcher');
+		// A repeated event is fully deduped per recipient/card/subject/hour:
+		// the fan-out never grows with repeated moves.
+		$svc->watcherEvent($this->board, $this->card, 'alice', 'card_moved', $uids);
+		self::assertSame(500, $this->notifyCalls, 'repeat is deduped, not re-fanned');
+	}
+
+	public function testWatcherFanOutExcludesActorAndDedupesPerHour(): void
+	{
+		$svc = $this->service('viewer');
+		$svc->watcherEvent($this->board, $this->card, 'alice', 'card_moved', ['alice', 'bob']);
+		$svc->watcherEvent($this->board, $this->card, 'alice', 'card_moved', ['bob']);
+		// alice is the actor; bob's second move falls inside the 1h dedupe.
+		self::assertSame(1, $this->notifyCalls);
 	}
 }

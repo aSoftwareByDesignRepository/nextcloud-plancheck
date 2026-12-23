@@ -25,6 +25,7 @@ class PageController extends Controller {
  #[NoAdminRequired] #[NoCSRFRequired] public function overview(): TemplateResponse { return $this->page('overview',$this->l->t('My tasks'),'overview','inbox','',null,null,$this->l->t('Everything assigned to you, across all your boards.')); }
  #[NoAdminRequired] #[NoCSRFRequired] public function board(int $boardId): TemplateResponse { return $this->page('board',$this->boardTitleOr($boardId,$this->l->t('Board')),'board','layout-grid','',$boardId); }
  #[NoAdminRequired] #[NoCSRFRequired] public function timeline(int $boardId): TemplateResponse { return $this->page('timeline',$this->boardTitleOr($boardId,$this->l->t('Timeline')),'timeline','calendar','',$boardId); }
+ #[NoAdminRequired] #[NoCSRFRequired] public function calendar(int $boardId): TemplateResponse { return $this->page('calendar',$this->boardTitleOr($boardId,$this->l->t('Calendar')),'calendar','calendar','',$boardId); }
  /** Real board title in the header when the user may see the board; generic fallback otherwise (no existence oracle in the title). */
  private function boardTitleOr(int $boardId, string $fallback): string { $uid=$this->perms->currentUid(); if($uid===null) return $fallback; try{ $title=trim((string)$this->perms->boardOrUniform404($boardId,$uid)->getTitle()); return $title!==''?$title:$fallback; }catch(\Throwable){ return $fallback; } }
  #[NoAdminRequired] #[NoCSRFRequired] public function settings(): RedirectResponse {
@@ -57,14 +58,14 @@ class PageController extends Controller {
  private function page(string $pageId,string $title,string $template,string $icon,string $help='',?int $boardId=null,?string $settingsSection=null,string $helpOverride='',array $extra=[]): TemplateResponse {
    AssetRegistrar::register($pageId==='denied'?'':$pageId);
    $uid=$this->perms->currentUid(); $isAdmin=$uid!==null&&$this->perms->canManageSettings($uid);
-   try{ $this->initialState->provideInitialState('plancheck','boot',['apiBase'=>'/api','role'=>['label'=>$isAdmin?$this->l->t('App admin'):$this->l->t('Member')],'userId'=>$uid,'isAdmin'=>$isAdmin]); }catch(\Throwable){}
+   try{ $this->initialState->provideInitialState('plancheck','boot',['apiBase'=>'/api','role'=>['label'=>$isAdmin?$this->l->t('App admin'):$this->l->t('Member')],'userId'=>$uid,'isAdmin'=>$isAdmin,'shortcutsEnabled'=>$uid!==null&&(string)$this->config->getUserValue($uid,'plancheck','shortcuts_enabled','1')!=='0','historyVerbsHidden'=>$uid!==null?\OCA\PlanCheck\Support\HistoryVerbCatalog::prune(json_decode((string)$this->config->getUserValue($uid,'plancheck','history_verbs_hidden','[]'),true)):[],'boardPrefs'=>$uid!==null?\OCA\PlanCheck\Support\BoardPrefs::prune(json_decode((string)$this->config->getUserValue($uid,'plancheck','board_prefs','{}'),true)):[]]); }catch(\Throwable){}
    $nav=$this->nav->build($pageId,$boardId,$uid,$isAdmin,$settingsSection);
    $locale=$this->l->getLanguageCode()?:'en'; $lang=str_replace('_','-',$locale);
    $params=[
      'pageId'=>$pageId,'pageTemplate'=>$template,'pageTitle'=>$title,'pageHelp'=>$helpOverride!==''?$helpOverride:$help,'pageIcon'=>$icon,
      'roleLabel'=>$isAdmin?$this->l->t('App admin'):$this->l->t('Member'),'brandIcon'=>'layout-grid','brandTitle'=>$this->l->t('PlanCheck'),'brandSubtitle'=>$this->l->t('Boards, time and proof'),
      'navGroups'=>$nav['navGroups'],'settingsNav'=>$nav['settingsNav'],'boardId'=>$boardId,'settingsSection'=>$settingsSection??'',
-     'urls'=>['home'=>$this->url->linkToRoute('plancheck.page.dashboard'),'overview'=>$this->url->linkToRoute('plancheck.page.overview'),'settings'=>$this->url->linkToRoute('plancheck.page.settings'),'settingsPersonal'=>$this->url->linkToRoute('plancheck.page.settingsSection',['section'=>'personal']),'boardView'=>$boardId!==null?$this->url->linkToRoute('plancheck.page.board',['boardId'=>$boardId]):'','boardTimeline'=>$boardId!==null?$this->url->linkToRoute('plancheck.page.timeline',['boardId'=>$boardId]):''],
+     'urls'=>['home'=>$this->url->linkToRoute('plancheck.page.dashboard'),'overview'=>$this->url->linkToRoute('plancheck.page.overview'),'settings'=>$this->url->linkToRoute('plancheck.page.settings'),'settingsPersonal'=>$this->url->linkToRoute('plancheck.page.settingsSection',['section'=>'personal']),'boardView'=>$boardId!==null?$this->url->linkToRoute('plancheck.page.board',['boardId'=>$boardId]):'','boardTimeline'=>$boardId!==null?$this->url->linkToRoute('plancheck.page.timeline',['boardId'=>$boardId]):'','boardCalendar'=>$boardId!==null?$this->url->linkToRoute('plancheck.page.calendar',['boardId'=>$boardId]):''],
      'clientHints'=>['locale'=>$lang,'htmlLang'=>$lang,'timezone'=>'UTC'],
      'hideScopeStrip'=>false,'teacherDismissed'=>$uid!==null&&(string)$this->config->getUserValue($uid,'plancheck','teacher_dismissed','0')==='1','isSystemAdmin'=>$uid!==null&&$this->perms->isSystemAdmin($uid),'isAppAdmin'=>$isAdmin,'transferLastReceipt'=>$this->transferReceipts->lastReceipt(),
    ];

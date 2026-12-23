@@ -8,19 +8,56 @@ var columnMenuFor=null, movedCardId=null;
    are applied only once the data they refer to exists, so a stale id can
    never hide the whole board before it is pruned. */
 var pendingUrlFilters=null, labelsLoaded=false;
+/* S7 (FM-PV-04): search + sort live in the same URL model as the filters. */
+var searchQuery='', sortMode='position';
 var mobileMq=window.matchMedia('(max-width: 768px)'), mobileColumn=0, guestPlainToken=null;
+/* S6 saved views: personal, uid-scoped, applied through the same filter model. */
+var savedViews=[], savedViewsOpen=false;
 function qs(s){return document.querySelector(s);}
 function currentUid(){ try{ return (window.OC&&OC.getCurrentUser&&OC.getCurrentUser().uid)||''; }catch(e){ return ''; } }
 function insertAtCaret(node,text){ var s=node.selectionStart==null?node.value.length:node.selectionStart; var e=node.selectionEnd==null?s:node.selectionEnd; var v=node.value; node.value=v.slice(0,s)+text+v.slice(e); var p=s+text.length; try{ node.selectionStart=node.selectionEnd=p; }catch(err){} node.focus(); node.dispatchEvent(new Event('input',{bubbles:true})); }
 function boardFromUrl(){ var m=location.pathname.match(/boards\/(\d+)/); return m?parseInt(m[1],10):null; }
 function announce(msg){ var r=document.getElementById('plc-live-region'); if(r) r.textContent=msg; }
 function confirmDialog(text,cb){ PLC.confirmDialog(t('Confirm'),text,{confirmLabel:t('Confirm')}).then(function(ok){ if(ok) cb(); }); }
+/* S8 (FM-DP-03): client parse of the stored RRULE subset (display only -
+   the server validates and canonicalises every write). */
+function parseRecurrence(rule){
+ var out={freq:'',interval:1,until:''};
+ if(!rule) return out;
+ String(rule).split(';').forEach(function(part){
+  var kv=part.split('='), k=String(kv[0]||'').toUpperCase(), v=String(kv[1]||'').toUpperCase();
+  if(k==='FREQ'&&['DAILY','WEEKLY','MONTHLY'].indexOf(v)>=0) out.freq=v;
+  else if(k==='INTERVAL'&&/^\d+$/.test(v)) out.interval=Math.max(1,Math.min(30,parseInt(v,10)));
+  else if(k==='UNTIL'&&/^\d{8}$/.test(v)) out.until=v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6,8);
+ });
+ return out;
+}
 function dueBucket(c){ if(!c.dueAt) return 'none'; var d=new Date(String(c.dueAt).slice(0,10)+'T00:00:00'); if(isNaN(d.getTime())) return 'none'; var n=new Date(), today=new Date(n.getFullYear(),n.getMonth(),n.getDate()); var diff=Math.round((d-today)/86400000); if(diff<0) return 'overdue'; if(diff===0) return 'today'; if(diff<=7) return 'week'; return 'later'; }
 function dueMatches(c){ if(!filterDue.length) return true; var b=dueBucket(c); return filterDue.some(function(f){ return f===b||(f==='week'&&b==='today'); }); }
 function isRecent(c){ var ts=Date.parse(String(c.updatedAt||'').replace(' ','T')); return !isNaN(ts)&&ts>=Date.now()-86400000; }
-function quickMatches(c){ if(!filterQuick.length) return true; var uid=currentUid(); return filterQuick.some(function(f){ if(f==='mine') return uid!=='' && (c.assignees||[]).indexOf(uid)>=0; if(f==='recent') return isRecent(c); return false; }); }
-function cardVisible(c){ return (!filterLabels.length||(c.labelIds||[]).some(function(id){ return filterLabels.indexOf(String(id))>=0; })) && (!filterAssignees.length||(c.assignees||[]).some(function(u){ return filterAssignees.indexOf(u)>=0; })) && dueMatches(c) && quickMatches(c); }
-function filterActive(){ return !!(filterLabels.length||filterAssignees.length||filterDue.length||filterQuick.length); }
+function quickMatches(c){ if(!filterQuick.length) return true; var uid=currentUid(); return filterQuick.some(function(f){ if(f==='mine') return uid!=='' && (c.assignees||[]).indexOf(uid)>=0; if(f==='recent') return isRecent(c); if(f==='blocked') return !!c.blocked; return false; }); }
+function searchMatches(c){
+ if(searchQuery==='') return true;
+ var q=searchQuery.toLowerCase();
+ if(String(c.title||'').toLowerCase().indexOf(q)>=0) return true;
+ return (c.labelIds||[]).some(function(id){ var lab=labels.filter(function(x){ return x.id===id; })[0]; return lab&&String(lab.title||'').toLowerCase().indexOf(q)>=0; });
+}
+function cardVisible(c){ return (!filterLabels.length||(c.labelIds||[]).some(function(id){ return filterLabels.indexOf(String(id))>=0; })) && (!filterAssignees.length||(c.assignees||[]).some(function(u){ return filterAssignees.indexOf(u)>=0; })) && dueMatches(c) && quickMatches(c) && searchMatches(c); }
+/* Sort applies within each column; manual keeps the server order. */
+function sortCards(list){
+ if(sortMode==='position') return list;
+ return list.slice().sort(function(a,b){
+  if(sortMode==='due'){
+   var ad=a.dueAt?String(a.dueAt).slice(0,10):'', bd=b.dueAt?String(b.dueAt).slice(0,10):'';
+   if(ad===''&&bd==='') return 0; if(ad==='') return 1; if(bd==='') return -1;
+   return ad<bd?-1:(ad>bd?1:0);
+  }
+  if(sortMode==='title') return String(a.title||'').localeCompare(String(b.title||''));
+  if(sortMode==='updated'){ var au=String(a.updatedAt||''), bu=String(b.updatedAt||''); return au<bu?1:(au>bu?-1:0); }
+  return 0;
+ });
+}
+function filterActive(){ return !!(filterLabels.length||filterAssignees.length||filterDue.length||filterQuick.length||searchQuery!==''); }
 function allCardsFlat(){ var out=[]; (boardData&&boardData.columns||[]).forEach(function(col){ (col.cards||[]).forEach(function(c){ out.push(c); }); }); return out; }
 function updateFilterCount(){
  var countEl=qs('#plc-filter-count'); var clearBtn=qs('#plc-clear-filters');
@@ -35,13 +72,13 @@ function updateFilterCount(){
    The URL is display state only: it is never sent to the server and its
    values only ever reach the DOM as text. */
 var DUE_BUCKETS=['overdue','today','week','none'];
-var QUICK_FILTERS=['mine','recent'];
+var QUICK_FILTERS=['mine','recent','blocked'];
 function filterCompare(a,b){ var na=/^\d+$/.test(a), nb=/^\d+$/.test(b); if(na&&nb){ var d=parseInt(a,10)-parseInt(b,10); if(d!==0) return d; } return a<b?-1:(a>b?1:0); }
 function sortedUnique(arr){ var seen=Object.create(null),out=[]; (arr||[]).forEach(function(v){ v=String(v); if(v!==''&&!seen[v]){ seen[v]=1; out.push(v); } }); return out.sort(filterCompare); }
 function readFilterParams(){
  var params=new URLSearchParams(location.search);
  function list(k){ var v=params.get(k); return v?v.split(',').map(function(s){ return s.trim(); }).filter(Boolean):[]; }
- return { fl:list('fl'), fa:list('fa'), fd:list('fd'), fq:list('fq') };
+ return { fl:list('fl'), fa:list('fa'), fd:list('fd'), fq:list('fq'), q:String(params.get('q')||''), sort:String(params.get('sort')||'') };
 }
 function writeFilterUrl(){
  try{
@@ -52,6 +89,8 @@ function writeFilterUrl(){
   function waiting(key){ return pendingUrlFilters&&pendingUrlFilters[key]!==null; }
   function set(key,arr){ if(waiting(key)) return; var v=sortedUnique(arr); if(v.length) params.set(key,v.join(',')); else params.delete(key); }
   set('fl',filterLabels); set('fa',filterAssignees); set('fd',filterDue); set('fq',filterQuick);
+  if(searchQuery!=='') params.set('q',searchQuery); else params.delete('q');
+  if(sortMode!=='position') params.set('sort',sortMode); else params.delete('sort');
   var query=params.toString();
   history.replaceState(null,'',location.pathname+(query?'?'+query:'')+location.hash);
  }catch(e){ /* sandboxed frames may forbid replaceState: keep in-memory state */ }
@@ -60,6 +99,11 @@ function initFiltersFromUrl(){
  var p=readFilterParams();
  filterLabels=[]; filterAssignees=[];
  filterDue=sortedUnique(p.fd.filter(function(v){ return DUE_BUCKETS.indexOf(v)>=0; }));
+ searchQuery=String(p.q||'').trim().slice(0,200);
+ sortMode=['position','due','title','updated'].indexOf(p.sort)>=0?p.sort:'position';
+ var si=qs('#plc-board-search'); if(si) si.value=searchQuery;
+ var ss=qs('#plc-board-sort'); if(ss) ss.value=sortMode;
+ var sc=qs('#plc-board-search-clear'); if(sc) sc.hidden=searchQuery==='';
  filterQuick=sortedUnique(p.fq.filter(function(v){ return QUICK_FILTERS.indexOf(v)>=0 && (v!=='mine'||currentUid()!==''); }));
  pendingUrlFilters={ fl:sortedUnique(p.fl.filter(function(v){ return /^\d+$/.test(v); })), fa:sortedUnique(p.fa) };
 }
@@ -128,7 +172,7 @@ function drawFilters(){
    grp.appendChild(bar);
    host.appendChild(grp);
  }
- pillGroup('quick',t('Quick filters'),(currentUid()?[['mine',t('Only my cards')]]:[]).concat([['recent',t('Recently updated')]]),function(x){ return x[0]; },function(x){ return x[1]; },null);
+ pillGroup('quick',t('Quick filters'),(currentUid()?[['mine',t('Only my cards')]]:[]).concat([['recent',t('Recently updated')],['blocked',t('Blocked')]]),function(x){ return x[0]; },function(x){ return x[1]; },null);
  pillGroup('label',t('Labels'),labels,function(l){ return String(l.id); },function(l){ return l.title; },function(l){ return l.colorKey||''; });
  var seen=Object.create(null); (boardData.shares||[]).forEach(function(s){ if(s.ptype==='user') seen[s.participantId]=1; }); allCardsFlat().forEach(function(c){ (c.assignees||[]).forEach(function(u){ seen[u]=1; }); });
  var aNames=boardAssigneeNames(); pillGroup('assignee',t('Assignees'),Object.keys(seen).sort(),function(u){ return u; },function(u){ return aNames[u]||u; },null);
@@ -138,7 +182,7 @@ function drawFilters(){
  if(activeKind&&activeId!==null){ var escId=(window.CSS&&CSS.escape)?CSS.escape(activeId):activeId; var again=host.querySelector('[data-filter-kind=\"'+activeKind+'\"][data-filter-value=\"'+escId+'\"]'); if(again) again.focus(); }
  updateFilterCount();
 }
-function clearFilters(){ pendingUrlFilters=null; filterLabels=[]; filterAssignees=[]; filterDue=[]; filterQuick=[]; writeFilterUrl(); drawBoard(); var f=qs('#plc-board-filters'); if(f){ var first=f.querySelector('button'); if(first) first.focus(); } }
+function clearFilters(){ pendingUrlFilters=null; filterLabels=[]; filterAssignees=[]; filterDue=[]; filterQuick=[]; searchQuery=''; sortMode='position'; var si=qs('#plc-board-search'); if(si) si.value=''; var sc=qs('#plc-board-search-clear'); if(sc) sc.hidden=true; var ss=qs('#plc-board-sort'); if(ss) ss.value='position'; writeFilterUrl(); drawBoard(); var f=qs('#plc-board-filters'); if(f){ var first=f.querySelector('button'); if(first) first.focus(); } }
 function showBoardError(e){
  var loading=qs('#plc-board-loading'); if(loading) loading.hidden=true;
  var host=qs('#plc-board-error'); if(!host) return;
@@ -162,7 +206,7 @@ function render(){
  return api('/boards/'+boardId,aborter?{signal:aborter.signal}:{}).then(function(d){
    window.clearTimeout(timer);
    if(loading) loading.hidden=true;
-   boardData=d; shown={}; applyUrlFiltersForBoard(); drawBoard(); loadActivity(); drawGuestPanel(); drawChainPanel();
+   boardData=d; if(boardVersion===null&&typeof d.version==='string') boardVersion=d.version; shown={}; applyUrlFiltersForBoard(); drawBoard(); loadSavedViews(); loadActivity(); drawGuestPanel(); drawChainPanel();
    var manage=['owner','manager'].indexOf(boardData.board.role)>=0;
    var sb=qs('#plc-share-btn'); if(sb) sb.hidden=!manage;
    var ab=qs('#plc-board-actions-btn'); if(ab) ab.hidden=!manage;
@@ -182,7 +226,7 @@ function badgeIcon(name){ var tpl=document.querySelector('template[data-plc-icon
 function badgeWithIcon(icon,cls,text){ var b=el('span',{class:cls}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); b.appendChild(document.createTextNode(text)); return b; }
 /* Icon + screen-reader label + optional visible count. The sr label comes
    first so the badge reads "Attachments 2", never a bare "2". */
-function iconBadge(icon,cls,visible,srLabel,dataBadge){ var b=el('span',{class:cls}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); if(srLabel) b.appendChild(el('span',{class:'plc-sr-only',text:srLabel})); if(visible) b.appendChild(document.createTextNode(visible)); if(dataBadge) b.setAttribute('data-badge',dataBadge); return b; }
+function iconBadge(icon,cls,visible,srLabel,dataBadge){ var b=el('span',{class:cls+(visible?'':' plc-badge--icon')}); var ic=badgeIcon(icon); if(ic) b.appendChild(ic); if(srLabel) b.appendChild(el('span',{class:'plc-sr-only',text:srLabel})); if(visible) b.appendChild(document.createTextNode(visible)); if(dataBadge) b.setAttribute('data-badge',dataBadge); return b; }
 /* Due urgency reads like a person would say it (Trello's yellow/red cue),
    while the exact date stays in the tooltip and the detail meta row. */
 function dueState(iso){
@@ -215,6 +259,11 @@ function drawColumnSwitcher(){
   btn.addEventListener('click',function(){ mobileColumn=idx; drawBoard(); });
   host.appendChild(btn);
  });
+ /* Scroll affordance: the pill row is horizontally scrollable but shows no
+    scrollbar — a right-edge fade while more pills hide off-screen. */
+ function syncFade(){ host.classList.toggle('plc-column-switcher--more', host.scrollLeft+host.clientWidth<host.scrollWidth-2); }
+ if(!host._fadeBound){ host._fadeBound=true; host.addEventListener('scroll',syncFade,{passive:true}); }
+ syncFade();
 }
 function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardData.board; document.title=b.title+' — PlanCheck';
  var tl=qs('#plc-timeline-link'); if(tl) tl.href=PLC.appBase()+'/boards/'+boardId+'/timeline';
@@ -242,10 +291,17 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
       aria-label carries the state for AT in every case). */
    if(doneTitle&&!doneByTitle) head.appendChild(el('span',{class:'plc-badge plc-badge--success',text:t('Done')}));
    if(col.wipBreached) head.appendChild(el('span',{class:'plc-badge plc-badge--warn',text:t('WIP limit exceeded')}));
+   var listId='plc-column-cards-'+col.id;
+   var collapsed=(collapsedColumns||[]).indexOf(col.id)>=0;
+   if(collapsed) colEl.classList.add('plc-column--collapsed');
+   var collapseBtn=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon plc-column__collapse','aria-expanded':collapsed?'false':'true','aria-controls':listId,'aria-label':(collapsed?t('Expand column'):t('Collapse column'))+' '+col.title});
+   var chev=badgeIcon('chevron-right'); if(chev) collapseBtn.appendChild(chev); else collapseBtn.textContent=collapsed?'\u25b8':'\u25be';
+   collapseBtn.addEventListener('click',function(){ toggleColumnCollapsed(col.id); });
+   head.appendChild(collapseBtn);
    if(b.role==='owner'||b.role==='manager') head.appendChild(columnMenu(col,colIdx));
    colEl.appendChild(head);
-   var list=el('div',{class:'plc-column__cards'},[]);
-   var visible=col.cards.filter(cardVisible);
+   var list=el('div',{class:'plc-column__cards',id:listId},[]); if(collapsed) list.hidden=true;
+   var visible=sortCards(col.cards.filter(cardVisible));
    var lim=shown[col.id]||50; visible.slice(0,lim).forEach(function(c){ list.appendChild(cardEl(c,col,canEdit)); }); if(visible.length>lim) list.appendChild(el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Show more')+' ('+(visible.length-lim)+')',onclick:function(){ shown[col.id]=lim+50; drawBoard(); }}));
    if(!visible.length) list.appendChild(el('p',{class:'plc-column__empty',text:filterActive()?t('No cards match these filters.'):(canEdit?t('Drop a card here, or add one.'):t('No cards yet'))}));
    if(canEdit){
@@ -266,8 +322,106 @@ function drawBoard(){ var root=qs('#plc-board'); root.innerHTML=''; var b=boardD
     trigger when focus was lost to <body> (never steal it from a real
     element the user moved to). */
  if(columnMenuFor!==null){ var ae=document.activeElement; if(!ae||ae===document.body){ var mt=qs('.plc-column[data-column-id="'+columnMenuFor+'"] .plc-column__menu-trigger'); if(mt) mt.focus(); } }
+ /* The collapse toggle is rebuilt with the column: land on the new one. */
+ if(pendingCollapseFocus!==null){ var ct=qs('.plc-column[data-column-id="'+pendingCollapseFocus+'"] .plc-column__collapse'); pendingCollapseFocus=null; if(ct) ct.focus(); }
  /* Below 768px columns stack via CSS (design-system principle 7:
     reflow, don't shrink/hide). No JS column hiding. */
+}
+function savedViewFilter(v){ return (v&&v.filter)||{}; }
+function sameFilterList(a,b){ a=(a||[]).map(String).sort(); b=(b||[]).map(String).sort(); return a.join(',')===b.join(','); }
+function isActiveView(v){ var f=savedViewFilter(v); return sameFilterList(f.labels,filterLabels)&&sameFilterList(f.assignees,filterAssignees)&&sameFilterList(f.due,filterDue)&&sameFilterList(f.quick,filterQuick); }
+function applySavedView(v){ var f=savedViewFilter(v); filterLabels=(f.labels||[]).map(String); filterAssignees=(f.assignees||[]).map(String); filterDue=(f.due||[]).slice(); filterQuick=(f.quick||[]).slice(); pendingUrlFilters=null; writeFilterUrl(); drawBoard(); }
+function loadSavedViews(){ if(!boardId) return Promise.resolve(); return api('/saved-views?boardId='+boardId).then(function(d){ savedViews=Array.isArray(d.views)?d.views:[]; drawSavedViews(); }).catch(function(){ savedViews=[]; drawSavedViews(); }); }
+function startViewRename(v,row){
+ row.innerHTML='';
+ var input=el('input',{type:'text',class:'plc-input',maxlength:'100','aria-label':t('View name')}); input.value=v.name;
+ var save=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Save')});
+ save.addEventListener('click',function(){ save.disabled=true; api('/saved-views/'+v.id,{method:'PATCH',json:{name:input.value.trim()}}).then(loadSavedViews).catch(function(e){ save.disabled=false; PLC.handleError(e); }); });
+ row.appendChild(input); row.appendChild(save); input.focus();
+}
+function drawSavedViews(){
+ var host=qs('#plc-saved-views'); if(!host) return;
+ var hadFocus=host.contains(document.activeElement);
+ host.innerHTML='';
+ var det=el('details',{class:'plc-details plc-saved-views__details'}); det.open=savedViewsOpen;
+ det.appendChild(el('summary',{class:'plc-card-detail__disclosure-summary',text:t('Views')}));
+ var body=el('div',{class:'plc-card-detail__disclosure-body'},[]);
+ if(!savedViews.length) body.appendChild(el('p',{class:'plc-hint',text:t('No saved views yet.')}));
+ savedViews.forEach(function(v){
+  var row=el('div',{class:'plc-saved-views__row'},[]);
+  var active=isActiveView(v);
+  var apply=el('button',{type:'button',class:'plc-btn plc-btn--tertiary'+(active?' plc-saved-views__active':''),text:v.name,'aria-pressed':active?'true':'false'});
+  apply.addEventListener('click',function(){ applySavedView(v); });
+  row.appendChild(apply);
+  var ren=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon','aria-label':t('Rename view')+' '+v.name,text:'\u270e'});
+  ren.addEventListener('click',function(){ startViewRename(v,row); });
+  row.appendChild(ren);
+  var del=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon','aria-label':t('Delete view')+' '+v.name,text:'\u00d7'});
+  del.addEventListener('click',function(){ confirmDialog(t('Delete this view?'),function(){ api('/saved-views/'+v.id,{method:'DELETE'}).then(loadSavedViews).catch(PLC.handleError); }); });
+  row.appendChild(del);
+  body.appendChild(row);
+ });
+ var saveRow=el('div',{class:'plc-saved-views__save',hidden:'1'},[]);
+ var nameInput=el('input',{type:'text',class:'plc-input',maxlength:'100','aria-label':t('View name'),placeholder:t('View name')});
+ var err=el('p',{class:'plc-field-error',role:'alert',hidden:'1'});
+ var doSave=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Save')});
+ var cancel=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Cancel')});
+ doSave.addEventListener('click',function(){
+  var name=nameInput.value.trim();
+  if(!name){ err.textContent=t('Enter a view name.'); err.hidden=false; nameInput.focus(); return; }
+  doSave.disabled=true;
+  api('/saved-views',{method:'POST',json:{name:name,boardId:boardId,filter:{v:1,labels:filterLabels.map(Number),assignees:filterAssignees.slice(),due:filterDue.slice(),quick:filterQuick.slice()}}}).then(function(){ saveRow.hidden=true; nameInput.value=''; err.hidden=true; return loadSavedViews(); }).catch(function(e){
+   doSave.disabled=false; var f=(e&&e.fields)||{};
+   if(f.name==='view_name_taken'){ err.textContent=t('A view with this name already exists.'); err.hidden=false; }
+   else PLC.handleError(e);
+  });
+ });
+ cancel.addEventListener('click',function(){ saveRow.hidden=true; err.hidden=true; });
+ var saveBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Save view')});
+ saveBtn.addEventListener('click',function(){ saveRow.hidden=false; nameInput.focus(); });
+ saveRow.appendChild(nameInput); saveRow.appendChild(err); saveRow.appendChild(doSave); saveRow.appendChild(cancel);
+ body.appendChild(saveBtn); body.appendChild(saveRow);
+ det.appendChild(body);
+ det.addEventListener('toggle',function(){ savedViewsOpen=det.open; });
+ host.appendChild(det);
+ if(hadFocus){ var again=host.querySelector('summary'); if(again) again.focus(); }
+}
+/* S7 (FM-PV-06): archive browser - one keyset page at a time, restore in place. */
+function openArchiveDialog(){
+ var canEdit=['owner','manager','editor'].indexOf((boardData&&boardData.board.role)||'')>=0;
+ var list=el('ul',{class:'plc-attention-list plc-list--plain'},[]);
+ var empty=el('p',{class:'plc-hint',text:t('No archived cards.'),hidden:'1'});
+ var err=el('p',{class:'plc-hint',role:'alert',hidden:'1'});
+ var more=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Load more'),hidden:'1'});
+ var cursor=null, loading=false;
+ function row(c){
+  var li=el('li',{class:'plc-attention-item'},[]);
+  li.appendChild(el('strong',{text:c.title}));
+  li.appendChild(el('span',{class:'plc-attention-due',text:' \u00b7 '+(c.columnTitle||'')+' \u00b7 '+PLC.fmtDateTime(c.deletedAt)}));
+  if(canEdit){
+   var restore=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Restore')});
+   restore.addEventListener('click',function(){
+    restore.disabled=true;
+    api('/cards/'+c.id+'/restore',{method:'POST'}).then(function(){ announce(t('Card restored')); render(); load(true); }).catch(function(e){ restore.disabled=false; PLC.handleError(e); });
+   });
+   li.appendChild(restore);
+  }
+  return li;
+ }
+ function load(reset){
+  if(loading) return;
+  loading=true; more.disabled=true; err.hidden=true;
+  if(reset){ list.innerHTML=''; cursor=null; }
+  api('/boards/'+boardId+'/archive?limit=25'+(cursor?'&before='+encodeURIComponent(cursor):'')).then(function(d){
+   (Array.isArray(d.entries)?d.entries:[]).forEach(function(c){ list.appendChild(row(c)); });
+   cursor=d.nextCursor||null;
+   more.hidden=cursor===null;
+   empty.hidden=list.children.length>0;
+   more.disabled=false; loading=false;
+  }).catch(function(){ loading=false; more.disabled=false; err.textContent=t('Could not load the archive.'); err.hidden=false; });
+ }
+ more.addEventListener('click',function(){ load(false); });
+ PLC.openDialog({title:t('Archive'),body:el('div',{class:'plc-form'},[err,list,empty,more]),hideSubmit:true,cancelLabel:t('Close'),onOpen:function(){ load(true); }});
 }
 function findCard(id){ var found=null; (boardData.columns||[]).forEach(function(col){ col.cards.forEach(function(c){ if(c.id===id) found=c; }); }); return found; }
 /* Column actions: one disclosure per column (FM-CB-02). State lives in
@@ -347,7 +501,17 @@ function cardEl(c,col,canEdit){ var node=el('article',{class:'plc-card plc-kanba
  if(c.dueAt){ var ds=dueState(c.dueAt); var dueBadge=badgeWithIcon('calendar','plc-badge '+ds.cls,ds.text); dueBadge.setAttribute('title',String(c.dueAt).slice(0,10)); badges.appendChild(dueBadge); }
  if(c.bookedMinutes) badges.appendChild(badgeWithIcon('calendar-clock','plc-badge plc-badge--success',c.bookedMinutes+' min'));
  if(c.attachmentCount) badges.appendChild(iconBadge('paperclip','plc-badge plc-badge--neutral',String(c.attachmentCount),t('Attachments'),'attachments'));
+ /* S4 (FM-CO-04): comment count. The shared `message` icon is not in this app's
+    catalog, so the badge renders the text count + sr label (spec AC-4 fallback,
+    never an empty badge). */
+ if(c.commentCount) badges.appendChild(iconBadge('message','plc-badge plc-badge--neutral',String(c.commentCount),t('Comments'),'comments'));
  if(c.descriptionMd) badges.appendChild(iconBadge('file-text','plc-badge plc-badge--neutral','',t('Has description'),'description'));
+ /* S5 (FM-SG-02): blocked is never colour-only - text + sr label, reason as title. */
+ if(c.blocked){ var blockedBadge=badgeWithIcon('blocks','plc-badge plc-badge--danger',t('Blocked')); blockedBadge.setAttribute('data-badge','blocked'); if(c.blockedReason) blockedBadge.setAttribute('title',c.blockedReason); badges.appendChild(blockedBadge); }
+ /* S8 (FM-DP-03): a recurring card says so with icon + sr label. */
+ if(c.recurrence) badges.appendChild(iconBadge('repeat','plc-badge plc-badge--neutral','',t('Repeats'),'recurrence'));
+ /* S8 (FM-DP-04): dependency signal, text + sr label, distinct from the manual Blocked badge. */
+ if(c.blockedByCount) badges.appendChild(iconBadge('blocks','plc-badge plc-badge--warn',String(c.blockedByCount),t('Blocked by'),'blocked-by'));
  (c.assignees||[]).forEach(function(u){ var an=assigneeName(c,u); badges.appendChild(el('span',{class:'plc-avatar',title:an,'aria-hidden':'true',text:avatarInitials(an)})); });
  (c.labelIds||[]).forEach(function(id){ var lab=labels.filter(function(x){return x.id===id;})[0]; if(lab){ var lb=el('span',{class:'plc-badge plc-badge--info plc-badge--label','data-color':lab.colorKey||''}); lb.appendChild(el('span',{class:'plc-badge__dot','aria-hidden':'true'})); lb.appendChild(document.createTextNode(lab.title)); badges.appendChild(lb); } });
  node.appendChild(badges);
@@ -477,7 +641,7 @@ function openCard(card){ refreshCard(card.id); }
 /* Deep links (#card-<id>) are emitted by the timeline, unified search and
    the Activity provider; honoring them here keeps those entry points from
    dead-ending on the board. */
-function openHashCard(){ var m=String(location.hash||'').match(/^#card-(\d+)$/); if(m) refreshCard(parseInt(m[1],10)); }
+function openHashCard(){ var m=String(location.hash||'').match(/^#card-(\d+)(?:-comment-(\d+))?$/); if(!m) return; pendingCommentId=m[2]?parseInt(m[2],10):null; refreshCard(parseInt(m[1],10)); }
 window.addEventListener('hashchange',openHashCard);
 // Refresh re-fills the OPEN dialog's body instead of stacking a new
 // dialog on top (D-LANE-3): a stacked copy resurfaced underneath on
@@ -497,7 +661,7 @@ function refreshCard(cardId){
       initial focus lands on it, and Escape works from first paint. */
    var api2=PLC.openDialog({title:c.title,body:body,wide:true,hideSubmit:true,cancelLabel:t('Close')});
    cardDlg={api:api2,card:c};
-   api2.dialog.addEventListener('close',function(){ cardDlg=null; if(/^#card-\d+$/.test(location.hash)){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} } });
+   api2.dialog.addEventListener('close',function(){ cardDlg=null; if(/^#card-\d+(?:-comment-\d+)?$/.test(location.hash)){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} } });
    fillCardDialog(api2,c);
   };
   /* Label chips render from the board-load labels global; a label created
@@ -534,6 +698,8 @@ function fillCardDialog(api2,c){
  chips.appendChild(el('span',{class:'plc-badge plc-badge--neutral',text:columnTitleById(c.columnId)||t('Column')}));
  if(c.dueAt){ var ds2=dueState(c.dueAt); chips.appendChild(el('span',{class:'plc-badge '+ds2.cls,text:ds2.text,title:String(c.dueAt).slice(0,10)})); }
  if(c.startAt) chips.appendChild(el('span',{class:'plc-badge plc-badge--neutral',text:t('Start')+': '+String(c.startAt).slice(0,10)}));
+ if(c.blocked){ var bchip=el('span',{class:'plc-badge plc-badge--danger',text:t('Blocked')+(c.blockedReason?' \u00b7 '+c.blockedReason:'')}); if(c.blockedReason) bchip.setAttribute('title',c.blockedReason); chips.appendChild(bchip); }
+ if(c.recurrence) chips.appendChild(el('span',{class:'plc-badge plc-badge--neutral',text:t('Repeats')}));
  if(c.estMinutes!=null) chips.appendChild(el('span',{class:'plc-badge plc-badge--neutral',text:t('Estimate')+': '+c.estMinutes+' '+t('Minutes')}));
  (c.assignees||[]).forEach(function(u){ var an=assigneeName(c,u); chips.appendChild(el('span',{class:'plc-card-detail__person'},[el('span',{class:'plc-avatar',title:an,'aria-hidden':'true',text:avatarInitials(an)}),el('span',{text:an})])); });
  var labObjs=(c.labelIds||[]).map(function(id){ return labels.filter(function(x){return x.id===id;})[0]||null; }).filter(function(x){return x!==null;});
@@ -557,6 +723,22 @@ function fillCardDialog(api2,c){
   }
   summary.appendChild(toolbar);
  }
+ /* Watching is a read preference: viewers may watch too (S4 FM-CO-01).
+    The server is the authority; the button only reflects its answer. */
+ var watchBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary','aria-pressed':c.watching?'true':'false'});
+ var bell=badgeIcon('bell'); if(bell){ watchBtn.appendChild(bell); watchBtn.appendChild(document.createTextNode(' ')); }
+ watchBtn.appendChild(document.createTextNode(c.watching?t('Watching'):t('Watch')));
+ watchBtn.addEventListener('click',function(){
+  watchBtn.disabled=true;
+  api('/cards/'+c.id+'/watch',{method:c.watching?'DELETE':'POST'}).then(function(d){
+   c.watching=!!d.watching; if(typeof d.watcherCount==='number') c.watcherCount=d.watcherCount;
+   announce(c.watching?t('Watching this card'):t('Stopped watching'));
+   refreshCard(c.id);
+  }).catch(function(e){ watchBtn.disabled=false; PLC.handleError(e); });
+ });
+ var watchRow=el('div',{class:'plc-card-detail__actions-row'},[watchBtn]);
+ if(c.watcherCount>0) watchRow.appendChild(el('span',{class:'plc-badge plc-badge--neutral'},[el('span',{class:'plc-sr-only',text:t('Watchers')}),document.createTextNode(String(c.watcherCount))]));
+ summary.appendChild(watchRow);
  root.appendChild(summary);
  /* Description: readable when present, editable in place when the role
     allows it. The empty state is an affordance, not a heading plus a dead
@@ -624,7 +806,7 @@ function fillCardDialog(api2,c){
     ul.appendChild(itemRow);
    });
    csec.appendChild(ul);
-  } else csec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No checklist items yet.')}));
+  }
   if(canEdit){
    /* Inline add — one less stacked prompt dialog. */
    var newItemInput=el('input',{type:'text',class:'plc-input','aria-label':t('Checklist item'),placeholder:t('New checklist item'),maxlength:'500',autocomplete:'off'});
@@ -702,7 +884,7 @@ function fillCardDialog(api2,c){
    if(cm.createdAt) chead.appendChild(el('span',{class:'plc-comment__time',text:String(cm.createdAt).slice(0,16).replace('T',' ')}));
    if(cm.editedAt) chead.appendChild(el('span',{class:'plc-comment__time',text:'\u00b7 '+t('edited')}));
    /* bodyHtml is server-rendered and sanitized markdown; never inject body. */
-   var commentEl=el('article',{class:'plc-comment'},[chead,el('div',{class:'plc-comment__body',html:cm.bodyHtml||PLC.esc(cm.body)})]);
+   var commentEl=el('article',{class:'plc-comment',id:'plc-comment-'+cm.id,tabindex:'-1'},[chead,el('div',{class:'plc-comment__body',html:cm.bodyHtml||PLC.esc(cm.body)})]);
    if(myUid!==''&&cm.authorUid===myUid){
     var eb=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Edit')});
     eb.addEventListener('click',function(){ editCommentInline(cm,commentEl); });
@@ -720,10 +902,21 @@ function fillCardDialog(api2,c){
     });
     commentEl.appendChild(dc);
    }
+   /* S4 (FM-CO-03): stable per-comment anchor. The board deep link is the
+      entry point: #card-<cardId>-comment-<commentId>. */
+   var copyBtn=el('button',{type:'button',class:'plc-btn plc-btn--tertiary plc-btn--icon','aria-label':t('Copy link to comment')});
+   var linkIcon=badgeIcon('external-link'); if(linkIcon) copyBtn.appendChild(linkIcon); else copyBtn.textContent='#';
+   copyBtn.addEventListener('click',function(){
+    var url=location.origin+location.pathname+'#card-'+c.id+'-comment-'+cm.id;
+    function fallback(){ var inp=el('input',{type:'text',class:'plc-input',readonly:'readonly'}); inp.value=url; commentEl.appendChild(inp); inp.focus(); if(inp.select) inp.select(); announce(t('Press Ctrl+C to copy.')); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(function(){ announce(t('Link copied')); }).catch(fallback); }
+    else fallback();
+   });
+   commentEl.appendChild(copyBtn);
    clist.appendChild(commentEl);
   });
   cmsec.appendChild(clist);
- } else cmsec.appendChild(el('p',{class:'plc-hint plc-card-detail__empty',text:t('No comments yet.')}));
+ }
  if(canEdit||c.role==='viewer'){
   var taId='plc-card-comment-'+c.id;
   var ta=el('textarea',{id:taId,class:'plc-textarea',rows:'2',placeholder:t('Write a comment…')});
@@ -780,7 +973,7 @@ function fillCardDialog(api2,c){
    lid.setAttribute('aria-invalid',bad?'true':'false');
    lid.setAttribute('aria-describedby',bad?lidErrId:lidHintId);
    lidErr.hidden=!bad;
-   lidErr.textContent=bad?t('Use the number shown in the linked app.'):'';
+   lidErr.textContent=bad?t('Only digits are allowed.'):'';
    lidHint.hidden=bad;
   }
   lid.addEventListener('input',syncLink);
@@ -818,6 +1011,109 @@ function fillCardDialog(api2,c){
       inside the dialog, so land on the one action that matters here. */
    undo.focus();
   }
+  /* S5 (FM-SG-01): blocked switch saves at once; the reason has its own Save.
+     Editor+ only (mbody itself only renders for canEdit). */
+  var blockedId='plc-card-blocked-'+c.id, blockedReasonId='plc-card-blocked-reason-'+c.id;
+  var blockedSwitch=el('input',{type:'checkbox',role:'switch',id:blockedId,class:'plc-switch-field__input'});
+  blockedSwitch.checked=!!c.blocked;
+  var reasonInput=el('input',{type:'text',id:blockedReasonId,class:'plc-input',maxlength:'190',autocomplete:'off'});
+  reasonInput.value=c.blockedReason||'';
+  var reasonWrap=el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':blockedReasonId,text:t('Reason (optional)')}),reasonInput]);
+  reasonWrap.hidden=!c.blocked;
+  var saveReason=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Save')});
+  saveReason.disabled=!c.blocked;
+  function blockedConflict(e){
+   if(e&&e.status===409){ announce(t('This card was changed. Showing latest.')); refreshCard(c.id); render(); return true; }
+   return false;
+  }
+  blockedSwitch.addEventListener('change',function(){
+   reasonWrap.hidden=!blockedSwitch.checked; saveReason.disabled=!blockedSwitch.checked;
+   blockedSwitch.disabled=true;
+   api('/cards/'+c.id,{method:'PATCH',json:{blocked:blockedSwitch.checked,expectedRevision:c.revision}}).then(function(){ refreshCard(c.id); render(); }).catch(function(e){ blockedSwitch.disabled=false; if(!blockedConflict(e)) PLC.handleError(e); });
+  });
+  saveReason.addEventListener('click',function(){
+   var v=reasonInput.value.trim();
+   if(v.length>190){ PLC.markFieldError(reasonInput,t('The reason is too long.')); return; }
+   saveReason.disabled=true;
+   api('/cards/'+c.id,{method:'PATCH',json:{blockedReason:v===''?null:v,expectedRevision:c.revision}}).then(function(){ refreshCard(c.id); render(); }).catch(function(e){
+    saveReason.disabled=false;
+    var f=(e&&e.fields)||{};
+    if(f.blocked_reason==='blocked_reason_invalid'){ PLC.markFieldError(reasonInput,t('The reason is too long.')); return; }
+    if(!blockedConflict(e)) PLC.handleError(e);
+   });
+  });
+  mbody.appendChild(el('fieldset',{class:'plc-field'},[
+   el('legend',{class:'plc-label',text:t('Blocked')}),
+   el('div',{class:'plc-switch-field'},[blockedSwitch,el('label',{class:'plc-switch-field__label','for':blockedId},[el('span',{class:'plc-switch-field__track','aria-hidden':'true'}),el('span',{class:'plc-switch-field__text',text:t('Blocked')})])]),
+   reasonWrap, saveReason
+  ]));
+  /* S8 (FM-DP-02): personal card templates - save the work shape, apply it
+     to this card's column later. */
+  var tplBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Save card as template')});
+  tplBtn.addEventListener('click',function(){
+   PLC.inputDialog(t('Save card as template'),t('Template name'),{submitLabel:t('Save')}).then(function(name){
+    if(!name) return;
+    return api('/templates',{method:'POST',json:{sourceId:c.id,name:name}}).then(function(){ announce(t('Template saved')); }).catch(PLC.handleError);
+   });
+  });
+  mbody.appendChild(tplBtn);
+  var tplHost=el('div',{class:'plc-field'},[]);
+  var tplApplyBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Add from template')});
+  tplApplyBtn.addEventListener('click',function(){
+   tplApplyBtn.disabled=true;
+   api('/templates').then(function(d){
+    tplHost.innerHTML='';
+    var cardTpls=(d.templates||[]).filter(function(x){ return x.kind==='card'; });
+    if(!cardTpls.length){ tplHost.appendChild(el('p',{class:'plc-hint',text:t('No card templates yet.')})); tplApplyBtn.disabled=false; return; }
+    var sel=el('select',{class:'plc-select','aria-label':t('Card template')});
+    cardTpls.forEach(function(x){ sel.appendChild(el('option',{value:String(x.id),text:x.name})); });
+    var apply=el('button',{type:'button',class:'plc-btn plc-btn--primary',text:t('Apply')});
+    apply.addEventListener('click',function(){
+     apply.disabled=true;
+     api('/templates/'+sel.value+'/apply-card',{method:'POST',json:{boardId:boardId,columnId:c.columnId}}).then(function(r){
+      announce(t('Template applied'));
+      render();
+      if(r&&r.card) refreshCard(r.card.id);
+     }).catch(function(e){ apply.disabled=false; PLC.handleError(e); });
+    });
+    tplHost.appendChild(sel); tplHost.appendChild(apply);
+   }).catch(function(e){ tplApplyBtn.disabled=false; PLC.handleError(e); });
+  });
+  mbody.appendChild(tplApplyBtn); mbody.appendChild(tplHost);
+  /* S8 (FM-DP-04): dependencies - list both directions, remove, add one
+    board card. The board payload carries the edges; after a mutation the
+    board is re-rendered first so this list reads fresh data. */
+ var depHost=el('div',{class:'plc-field'},[]);
+ function drawDeps(){
+  depHost.innerHTML='';
+  depHost.appendChild(el('p',{class:'plc-label',text:t('Dependencies')}));
+  var allDeps=(boardData&&boardData.deps)||[];
+  var mine=allDeps.filter(function(d){ return d.fromCardId===c.id||d.toCardId===c.id; });
+  if(!mine.length) depHost.appendChild(el('p',{class:'plc-hint',text:t('No dependencies yet.')}));
+  mine.forEach(function(d){
+   var otherId=d.fromCardId===c.id?d.toCardId:d.fromCardId;
+   var other=findCard(otherId);
+   var label=d.fromCardId===c.id?t('Blocks %s',[other?other.title:'#'+otherId]):t('Blocked by %s',[other?other.title:'#'+otherId]);
+   var row=el('div',{class:'plc-card-detail__actions-row'},[el('span',{text:label})]);
+   var rm=el('button',{type:'button',class:'plc-btn plc-btn--tertiary',text:t('Remove')});
+   rm.addEventListener('click',function(){ rm.disabled=true; api('/cards/'+c.id+'/deps/'+d.id,{method:'DELETE'}).then(function(){ announce(t('Dependency removed')); return render().then(function(){ refreshCard(c.id); }); }).catch(function(e){ rm.disabled=false; PLC.handleError(e); }); });
+   row.appendChild(rm); depHost.appendChild(row);
+  });
+  var sel=el('select',{class:'plc-select','aria-label':t('Add dependency')});
+  sel.appendChild(el('option',{value:'',text:t('Choose a card')+'\u2026'}));
+  allCardsFlat().forEach(function(x){ if(x.id!==c.id) sel.appendChild(el('option',{value:String(x.id),text:x.title})); });
+  var add=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Add dependency')});
+  add.addEventListener('click',function(){ var to=parseInt(sel.value,10); if(!to) return; add.disabled=true;
+   api('/cards/'+c.id+'/deps',{method:'POST',json:{toCardId:to}}).then(function(){ announce(t('Dependency added')); return render().then(function(){ refreshCard(c.id); }); }).catch(function(e){ add.disabled=false; var f=(e&&e.fields)||{}; if(f.toCardId==='dependency_cycle') announce(t('That would create a cycle.')); else PLC.handleError(e); });
+  });
+  depHost.appendChild(sel); depHost.appendChild(add);
+ }
+ drawDeps();
+ mbody.appendChild(depHost);
+ /* S7 (FM-PV-05): a duplicate is fresh work - same work data, new card. */
+  var dupBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Duplicate card')});
+  dupBtn.addEventListener('click',function(){ dupBtn.disabled=true; api('/cards/'+c.id+'/duplicate',{method:'POST'}).then(function(d){ announce(t('Card duplicated')); render(); if(d&&d.card) refreshCard(c.id); }).catch(function(e){ dupBtn.disabled=false; PLC.handleError(e); }); });
+  mbody.appendChild(dupBtn);
   var del=el('button',{type:'button',class:'plc-btn plc-btn--danger',text:t('Archive card'),onclick:function(){ confirmDialog(t('Archive this card?'),function(){ api('/cards/'+c.id,{method:'DELETE',json:{expectedRevision:c.revision}}).then(function(){ announce(t('Card archived')); render(); showArchivedState(); }).catch(PLC.handleError); }); }});
   mbody.appendChild(el('div',{class:'plc-card-detail__danger'},[el('p',{class:'plc-hint plc-card-detail__empty',text:t('Archiving removes this card from the board.')}),del]));
   more.appendChild(mbody);
@@ -834,6 +1130,11 @@ function fillCardDialog(api2,c){
     live-verified). Land back on Close when focus was lost. */
  var ae=document.activeElement;
  if(!ae||ae===document.body||!api2.dialog.contains(ae)){ var cb=api2.dialog.querySelector('.plc-dialog__close'); if(cb&&typeof cb.focus==='function') cb.focus(); }
+ /* `m` opens the card and lands in its comment box once the dialog is painted. */
+ if(pendingCardFocus==='comment'){ pendingCardFocus=null; var cta=document.getElementById('plc-card-comment-'+c.id); if(cta&&typeof cta.focus==='function') cta.focus(); }
+ /* #card-<id>-comment-<id>: scroll to the anchored comment, focus it and
+    mark it for 2s. A deleted/foreign comment opens the card normally. */
+ if(pendingCommentId!==null){ var wanted=pendingCommentId; pendingCommentId=null; var target=document.getElementById('plc-comment-'+wanted); if(target){ if(target.scrollIntoView) target.scrollIntoView({block:'center'}); if(typeof target.focus==='function') target.focus(); target.classList.add('plc-comment--target'); window.setTimeout(function(){ target.classList.remove('plc-comment--target'); },2000); } else announce(t('Comment not found.')); }
 }
 function searchUsers(q,signal){ return api('/users/search?q='+encodeURIComponent(q),signal?{signal:signal}:{}).then(function(d){ return (d.users||[]).map(function(u){ return {id:u.id,label:u.label||u.id}; }); }); }
 function searchGroups(q,signal){ return api('/groups/search?q='+encodeURIComponent(q),signal?{signal:signal}:{}).then(function(d){ return (d.groups||[]).map(function(g){ return {id:g.id,label:g.label||g.id}; }); }); }
@@ -952,7 +1253,18 @@ function openBoardActions(){
    location.href=PLC.appBase()+'/dashboard';
   }).catch(function(e){ archiveBtn.disabled=false; PLC.handleError(e); });
  });
- var nodes=[el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':titleId,text:t('Board title')}),title,rename]),labelsBtn,archiveBtn];
+ var nodes=[el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':titleId,text:t('Board title')}),title,rename]),labelsBtn];
+ /* S8 (FM-DP-02 board half): a board template is a per-board subset of the
+    transfer payload; applying it from the dashboard creates a fresh board. */
+ var tplBoardBtn=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Save board as template')});
+ tplBoardBtn.addEventListener('click',function(){
+  tplBoardBtn.disabled=true;
+  PLC.inputDialog(t('Save board as template'),t('Template name'),{submitLabel:t('Save')}).then(function(name){
+   if(!name){ tplBoardBtn.disabled=false; return; }
+   return api('/templates',{method:'POST',json:{kind:'board',sourceId:boardId,name:name}}).then(function(){ announce(t('Template saved')); tplBoardBtn.disabled=false; }).catch(function(e){ tplBoardBtn.disabled=false; PLC.handleError(e); });
+  });
+ });
+ nodes.push(tplBoardBtn); nodes.push(archiveBtn);
  if(b.role==='owner'){
   var del=el('button',{type:'button',class:'plc-btn plc-btn--danger',text:t('Delete board')});
   del.addEventListener('click',function(){
@@ -977,6 +1289,18 @@ function openCardEdit(c){
   var startInput=el('input',{type:'date',name:'startAt',id:'plc-card-edit-start',class:'plc-input'}); if(c.startAt) startInput.value=String(c.startAt).slice(0,10);
   var dueInput=el('input',{type:'date',name:'dueAt',id:'plc-card-edit-due',class:'plc-input'}); if(c.dueAt) dueInput.value=String(c.dueAt).slice(0,10);
   var estInput=el('input',{type:'number',name:'estMinutes',id:'plc-card-edit-est',class:'plc-input',min:'0'}); if(c.estMinutes!=null) estInput.value=String(c.estMinutes);
+  /* S8 (FM-DP-03): repeat rule - the stored RRULE subset edited as three
+     plain controls; the server canonicalises it again. */
+  var rec=parseRecurrence(c.recurrence);
+  var repeatSel=el('select',{id:'plc-card-edit-repeat',class:'plc-select'});
+  [['','Never'],['DAILY','Daily'],['WEEKLY','Weekly'],['MONTHLY','Monthly']].forEach(function(x){ repeatSel.appendChild(el('option',{value:x[0],text:t(x[1])})); });
+  repeatSel.value=rec.freq;
+  var everyInput=el('input',{type:'number',id:'plc-card-edit-every',class:'plc-input',min:'1',max:'30',step:'1'});
+  everyInput.value=String(rec.interval);
+  var untilInput=el('input',{type:'date',id:'plc-card-edit-until',class:'plc-input'});
+  untilInput.value=rec.until;
+  function syncRepeat(){ everyInput.disabled=!repeatSel.value; untilInput.disabled=!repeatSel.value; }
+  repeatSel.addEventListener('change',syncRepeat); syncRepeat();
   /* No card colour field: card colorKey is rendered nowhere (kanban card
      never reads it), and its hint copy-pasted "for the board" onto cards.
      The API field stays untouched; the dead input is gone. */
@@ -1010,7 +1334,10 @@ function openCardEdit(c){
    el('summary',{text:t('More options')}),
    el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-start',text:t('Start')}),startInput]),
    el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-due',text:t('Due')}),dueInput]),
-   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-est',text:t('Estimate')+' ('+t('Minutes')+')'}),estInput])
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-est',text:t('Estimate')+' ('+t('Minutes')+')'}),estInput]),
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-repeat',text:t('Repeat')}),repeatSel]),
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-every',text:t('Every')}),everyInput]),
+   el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-until',text:t('Until')}),untilInput])
   ]);
   var body=el('div',{class:'plc-form'},[
    el('div',{class:'plc-field'},[el('label',{class:'plc-label','for':'plc-card-edit-title',text:t('Card title')}),titleInput]),
@@ -1031,6 +1358,12 @@ function openCardEdit(c){
    if(newDue!==norm(c.dueAt)) fields.dueAt=newDue;
    var newEst=estInput.value===''?null:parseInt(estInput.value,10);
    if(newEst!==(c.estMinutes==null?null:c.estMinutes)) fields.estMinutes=newEst;
+   var newRule=null;
+   if(repeatSel.value){
+    var every=parseInt(everyInput.value,10); if(!(every>=1&&every<=30)) every=1;
+    newRule='FREQ='+repeatSel.value+';INTERVAL='+every+(untilInput.value?';UNTIL='+untilInput.value.replace(/-/g,''):'');
+   }
+   if(newRule!==(c.recurrence||null)) fields.recurrence=newRule;
    var sel=aPicker.getSelected().map(function(x){ return String(x.id); });
    var same=function(a,b){ var x=a.slice().sort(),y=b.slice().sort(); return JSON.stringify(x)===JSON.stringify(y); };
    var assigneesChanged=!same(sel,(c.assignees||[]).map(String));
@@ -1078,8 +1411,8 @@ var VERB_LABELS={
  attachment_added:'Added an attachment', attachment_deleted:'Deleted an attachment',
  board_archived:'Archived the board', board_created:'Created the board', board_deleted:'Deleted the board',
  board_restored:'Restored the board', board_transferred:'Transferred the board', board_updated:'Updated the board',
- card_archived:'Archived a card', card_assignees_changed:'Changed card assignees', card_created:'Created a card',
- card_labels_changed:'Changed card labels', card_moved:'Moved a card', card_updated:'Updated a card',
+ card_archived:'Archived a card', card_assignees_changed:'Changed card assignees', card_blocked:'Blocked a card', card_unblocked:'Unblocked a card', card_created:'Created a card',
+ card_dependency_added:'Added a card dependency', card_dependency_removed:'Removed a card dependency', card_labels_changed:'Changed card labels', card_moved:'Moved a card', card_recurred:'Created the next repeat', card_updated:'Updated a card',
  checkitem_added:'Added a checklist item', checkitem_deleted:'Deleted a checklist item',
  checkitem_done:'Completed a checklist item', checkitem_reopened:'Reopened a checklist item',
  column_created:'Created a column', column_deleted:'Deleted a column', column_reordered:'Reordered columns', column_updated:'Updated a column',
@@ -1100,7 +1433,7 @@ function cardTitleById(id){ var hit=null; (boardData&&boardData.columns||[]).for
    dialog's lifetime as the PROMISE (double expand cannot double fetch),
    and only whitelisted payload fields ever reach the DOM. */
 var HISTORY_EXCLUDED=['comment_added','comment_edited','comment_deleted','guest_comment_added'];
-var CARD_FIELD_LABELS={title:'Title',description_md:'Description',start_at:'Start',due_at:'Due',est_minutes:'Estimate',color_key:'Color'};
+var CARD_FIELD_LABELS={title:'Title',description_md:'Description',start_at:'Start',due_at:'Due',est_minutes:'Estimate',color_key:'Color',recurrence:'Repeat'};
 function columnTitleById(id){ var hit=null; (boardData&&boardData.columns||[]).forEach(function(col){ if(Number(col.id)===Number(id)) hit=col.title; }); return hit; }
 function columnHistoryLabel(id){ return columnTitleById(id)||t('Column #%s',[id]); }
 function historyAssigneeName(c,uid){ var known=(c&&c.assigneeNames)||{}; var names=boardAssigneeNames(); return own(known,uid)?known[uid]:(own(names,uid)?names[uid]:uid); }
@@ -1127,12 +1460,37 @@ function historyDetail(c,a){
  if(a.verb==='wip_limit_breached') return (p.count!=null&&p.limit!=null)?t('WIP limit exceeded (%s/%s)',[p.count,p.limit]):'';
  return '';
 }
+/* S2.1 (FM-IX-01): relative time for recent entries, exact time always kept
+   in <time datetime> and in the title. Malformed/missing dates fall back to
+   the absolute stamp (never a raw key, never a dash for a real entry). */
+function fmtRelativeTime(iso){
+ var str=String(iso||''); if(str==='') return '';
+ var ts=Date.parse(str.replace(' ','T')); if(isNaN(ts)) return '';
+ var diff=Date.now()-ts; if(diff<0) diff=0;
+ var mins=Math.floor(diff/60000), hours=Math.floor(diff/3600000), days=Math.floor(diff/86400000);
+ if(diff<60000) return t('just now');
+ if(diff<3600000) return PLC.n('%n minute ago','%n minutes ago',mins).replace('%n',String(mins));
+ if(diff<86400000) return PLC.n('%n hour ago','%n hours ago',hours).replace('%n',String(hours));
+ if(diff<7*86400000) return PLC.n('%n day ago','%n days ago',days).replace('%n',String(days));
+ return PLC.fmtDateTime(str);
+}
+function timeEl(iso){
+ var raw=String(iso||''); if(raw==='') return null;
+ var datetime=raw.replace(' ','T');
+ var abs=PLC.fmtDateTime(raw);
+ var rel=fmtRelativeTime(raw);
+ return el('time',{class:'plc-activity__time',datetime:datetime,title:abs,text:rel||abs});
+}
 function historySection(c,state){
  var details=el('details',{class:'plc-details plc-card-history'},[]);
  var summary=el('summary',{text:t('History')});
  var host=el('div',{class:'plc-card-history__body','aria-live':'polite'},[]);
+ /* S2.1 (FM-HX-01): retention hint outside the live region so expanding
+    History does not announce it as an update every time. */
+ var retention=el('p',{class:'plc-hint plc-card-history__retention',text:t('History is kept for 90 days.'),hidden:'1'});
  details.appendChild(summary);
  details.appendChild(host);
+ details.appendChild(retention);
  function draw(){
   /* Re-rendering removes whatever was focused (e.g. the Try again button
      after a successful retry) → focus would fall to <body>, outside the
@@ -1140,6 +1498,7 @@ function historySection(c,state){
      Rebuild, then land back on the summary if focus was lost. */
   var hadFocus=host.contains(document.activeElement);
   host.innerHTML=''; host.removeAttribute('aria-busy');
+  retention.hidden=!(state.entries!==null&&!state.error);
   if(state.error){
    host.appendChild(el('p',{class:'plc-hint',text:t('Could not load history.')}));
    var retry=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Try again')});
@@ -1149,7 +1508,10 @@ function historySection(c,state){
    return;
   }
   if(state.entries===null){ if(state.promise){ host.setAttribute('aria-busy','true'); host.appendChild(el('p',{class:'plc-hint',text:t('Loading…')})); } if(hadFocus) summary.focus(); return; }
-  var entries=state.entries.filter(function(a){ return HISTORY_EXCLUDED.indexOf(a.verb)<0; });
+  /* S6 (FM-SV-05): hidden verbs are filtered after the comment exclusions;
+     the server prunes unknown/critical values before they ever arrive. */
+  var hiddenVerbs=(PLC.boot&&Array.isArray(PLC.boot.historyVerbsHidden))?PLC.boot.historyVerbsHidden:[];
+  var entries=state.entries.filter(function(a){ return HISTORY_EXCLUDED.indexOf(a.verb)<0&&hiddenVerbs.indexOf(a.verb)<0; });
   var capped=state.entries.length>=200;
   if(!entries.length){ host.appendChild(el('p',{class:'plc-hint',text:t('No changes yet.')})); if(capped) host.appendChild(el('p',{class:'plc-hint',text:t('Showing the latest 200 changes.')})); if(hadFocus) summary.focus(); return; }
   var list=el('ul',{class:'plc-card-history__list'},[]);
@@ -1158,8 +1520,8 @@ function historySection(c,state){
    li.appendChild(el('strong',{text:a.actorName||a.actorUid||''}));
    var detail=historyDetail(c,a);
    li.appendChild(document.createTextNode(' · '+activityLabel(a.verb)+(detail?' · '+detail:'')));
-   var iso=String(a.createdAt||'').replace(' ','T');
-   if(iso){ li.appendChild(document.createTextNode(' · ')); li.appendChild(el('time',{class:'plc-activity__time',datetime:iso,text:PLC.fmtDateTime(iso)})); }
+   var tel=timeEl(a.createdAt);
+   if(tel){ li.appendChild(document.createTextNode(' · ')); li.appendChild(tel); }
    list.appendChild(li);
   });
   host.appendChild(list);
@@ -1251,7 +1613,221 @@ function drawGuestPanel(){
    if(details) details.open=tokens.length>0;
  }).catch(lockedLine);
 }
+/* ================= S3 Speed (FM-SP-01..05) =================
+   One document-level key handler, one KEYMAP source for dispatch AND the
+   shortcut sheet. Single-key shortcuts never fire in an editable control,
+   an open kernel dialog, during IME composition or with a modifier; the
+   whole engine is disabled by the per-user setting (WCAG 2.1.4). */
+var shortcutsEnabled=(PLC.prefs&&PLC.prefs.shortcutsEnabled!==undefined)?PLC.prefs.shortcutsEnabled!==false:!(PLC.boot&&PLC.boot.shortcutsEnabled===false);
+/* Expose the spec's boot flag without editing the synced check-shell kernel:
+   the value comes from the page boot state (same user setting as
+   /api/settings/personal). */
+PLC.prefs=PLC.prefs||{}; PLC.prefs.shortcutsEnabled=shortcutsEnabled;
+var pendingCardFocus=null, pendingCommentId=null;
+/* S7 (FM-PV-03): personal column-collapse memory; bounded server-side. */
+var boardPrefs=(PLC.boot&&PLC.boot.boardPrefs)||{};
+var collapsedColumns=null, pendingCollapseFocus=null;
+function initCollapsedColumns(){ var entry=boardPrefs[String(boardId)]||{}; collapsedColumns=(entry.collapsed||[]).map(Number); }
+var persistBoardPrefs=PLC.debounce(function(){
+ var map={}; Object.keys(boardPrefs||{}).forEach(function(k){ map[k]=boardPrefs[k]; });
+ map[String(boardId)]={collapsed:collapsedColumns.slice()};
+ api('/settings/personal',{method:'POST',json:{boardPrefs:map}}).then(function(d){ boardPrefs=d.boardPrefs||map; }).catch(PLC.handleError);
+},300);
+function toggleColumnCollapsed(colId){
+ var i=collapsedColumns.indexOf(colId);
+ if(i>=0) collapsedColumns.splice(i,1); else collapsedColumns.push(colId);
+ pendingCollapseFocus=colId;
+ drawBoard();
+ persistBoardPrefs();
+}
+function focusedCardNode(){
+ var ae=document.activeElement;
+ return (ae&&ae.classList&&ae.classList.contains('plc-kanban-card'))?ae:null;
+}
+function focusedCard(){
+ var n=focusedCardNode(); if(!n) return null;
+ return findCard(parseInt(n.getAttribute('data-card-id'),10))||null;
+}
+function visibleCardNodes(){
+ var out=[];
+ Array.prototype.forEach.call(document.querySelectorAll?document.querySelectorAll('.plc-kanban-card'):[],function(n){
+  if(n.hidden) return;
+  if(typeof n.getClientRects==='function'&&n.getClientRects().length===0) return;
+  var p=n.parentNode; while(p){ if(p.hidden) return; p=p.parentNode; }
+  out.push(n);
+ });
+ return out;
+}
+function focusCard(step){
+ var cards=visibleCardNodes(); if(!cards.length) return false;
+ var idx=cards.indexOf(focusedCardNode());
+ var next;
+ if(idx<0) next=step>0?0:cards.length-1;
+ else { next=idx+step; if(next<0||next>=cards.length) return false; }
+ cards[next].focus(); return true;
+}
+function openFocusedCard(){ var c=focusedCard(); if(!c) return false; openCard(c); return true; }
+function assignMeOnFocusedCard(){
+ var c=focusedCard(); var me=currentUid();
+ if(!c||me==='') return false;
+ if(!boardData||['owner','manager','editor'].indexOf(boardData.board.role)<0) return false;
+ var mine=(c.assignees||[]).indexOf(me)>=0;
+ var next=(c.assignees||[]).filter(function(u){ return u!==me; });
+ if(!mine) next.push(me);
+ api('/cards/'+c.id+'/assignees',{method:'PUT',json:{assignees:next,expectedRevision:c.revision}}).then(function(){
+  announce(mine?t('Unassigned from you'):t('Assigned to you')); return render();
+ }).catch(function(e){ if(e&&e.status===409){ announce(t('This card was changed. Showing latest.')); render(); } else PLC.handleError(e); });
+ return true;
+}
+function commentOnFocusedCard(){ var c=focusedCard(); if(!c) return false; pendingCardFocus='comment'; openCard(c); return true; }
+function newCardFromKeyboard(){
+ if(!boardData||['owner','manager','editor'].indexOf(boardData.board.role)<0) return false;
+ var c=focusedCard(); var colId=c?c.columnId:null;
+ if(colId===null&&boardData&&boardData.columns&&boardData.columns.length) colId=boardData.columns[0].id;
+ if(colId===null) return false;
+ quickAddColumn=colId; drawBoard();
+ var qi=qs('#plc-quick-add-input'); if(qi) qi.focus();
+ return true;
+}
+var KEYMAP=[
+ {key:'j',label:'Next card',group:'Navigation',scope:'board',run:function(){ return focusCard(1); }},
+ {key:'k',label:'Previous card',group:'Navigation',scope:'board',run:function(){ return focusCard(-1); }},
+ {key:'?',label:'Keyboard shortcuts',group:'Navigation',scope:'board',run:function(){ openShortcutsSheet(); return true; }},
+ {key:'o',label:'Open card',group:'Card actions',scope:'card',run:openFocusedCard},
+ {key:'i',label:'Assign me / unassign me',group:'Card actions',scope:'card',run:assignMeOnFocusedCard},
+ {key:'m',label:'Comment on card',group:'Card actions',scope:'card',run:commentOnFocusedCard},
+ {key:'n',label:'New card',group:'Card actions',scope:'board',run:newCardFromKeyboard},
+ {key:'Ctrl/Cmd+K',label:'Command palette',group:'Command palette',scope:'palette',displayOnly:true}
+];
+function openShortcutsSheet(){
+ var groups=Object.create(null), order=[];
+ KEYMAP.forEach(function(entry){ if(!groups[entry.group]){ groups[entry.group]=[]; order.push(entry.group); } groups[entry.group].push(entry); });
+ var body=el('div',{class:'plc-form'},[]);
+ order.forEach(function(group){
+  body.appendChild(el('h3',{class:'plc-card-detail__title',text:t(group)}));
+  var list=el('ul',{class:'plc-card-history__list'},[]);
+  groups[group].forEach(function(entry){ list.appendChild(el('li',{},[el('kbd',{text:entry.key}),document.createTextNode(' '),el('span',{text:t(entry.label)})])); });
+  body.appendChild(list);
+ });
+ PLC.openDialog({title:t('Keyboard shortcuts'),body:body,hideSubmit:true,cancelLabel:t('Close')});
+}
+function isEditableTarget(tg){
+ if(!tg||typeof tg.closest!=='function') return false;
+ if(tg.closest('input, textarea, select, [contenteditable="true"]')) return true;
+ return !!tg.closest('[role="listbox"], .plc-picker__results, .plc-dialog');
+}
+/* Palette: command listbox over the same filters/actions. Boards are loaded
+   once on first open and cached (invalidated on board mutations). */
+var paletteBoards=null, paletteBoardsPromise=null;
+function paletteCommands(){
+ var base=PLC.appBase();
+ var cmds=[
+  {label:t('Go to board'),run:function(){ location.href=base+'/boards/'+boardId; }},
+  {label:t('Go to timeline'),run:function(){ location.href=base+'/boards/'+boardId+'/timeline'; }},
+  {label:t('Go to overview'),run:function(){ location.href=base+'/overview'; }},
+  {label:t('Go to dashboard'),run:function(){ location.href=base+'/dashboard'; }},
+  {label:t('Create card'),run:newCardFromKeyboard},
+  {label:t('Move focused card'),run:function(){ var c=focusedCard(); if(c) openMove(c); }}
+ ];
+ (paletteBoards||[]).forEach(function(b){ cmds.push({label:t('Switch to board %s',[b.title]),run:function(){ location.href=base+'/boards/'+b.id; }}); });
+ return cmds;
+}
+function openPalette(){
+ var inputId='plc-palette-input', listId='plc-palette-list';
+ var input=el('input',{type:'text',id:inputId,class:'plc-input',role:'combobox','aria-expanded':'true','aria-controls':listId,'aria-autocomplete':'list','aria-activedescendant':'',autocomplete:'off','aria-label':t('Command palette')});
+ var list=el('ul',{id:listId,class:'plc-picker__results',role:'listbox','aria-label':t('Commands')});
+ var status=el('p',{class:'plc-hint',role:'status'});
+ var active=0, filtered=[];
+ function run(cmd){ if(!cmd) return; dlgApi.close(); cmd.run(); }
+ function draw(){
+  list.innerHTML='';
+  var q=input.value.trim().toLowerCase();
+  filtered=paletteCommands().filter(function(c){ return c.label.toLowerCase().indexOf(q)>=0; });
+  if(active>=filtered.length) active=0;
+  filtered.forEach(function(c,i){
+   var li=el('li',{class:'plc-picker__result',role:'option',id:'plc-palette-opt-'+i,'aria-selected':i===active?'true':'false',text:c.label});
+   li.addEventListener('mousedown',function(ev){ ev.preventDefault(); run(c); });
+   list.appendChild(li);
+  });
+  if(!filtered.length) list.appendChild(el('li',{class:'plc-picker__empty',role:'option','aria-disabled':'true',text:t('No matching commands.')}));
+  input.setAttribute('aria-activedescendant',filtered[active]?'plc-palette-opt-'+active:'');
+ }
+ function loadBoards(){
+  if(paletteBoards!==null){ status.textContent=''; draw(); return; }
+  if(paletteBoardsPromise) return;
+  status.textContent=t('Loading…');
+  paletteBoardsPromise=api('/boards').then(function(d){ paletteBoards=Array.isArray(d.boards)?d.boards:[]; paletteBoardsPromise=null; status.textContent=''; draw(); })
+   .catch(function(){ paletteBoardsPromise=null; status.textContent=t('Could not load boards.'); var retry=el('button',{type:'button',class:'plc-btn plc-btn--secondary',text:t('Try again')}); retry.addEventListener('click',function(){ retry.remove(); loadBoards(); }); status.appendChild(document.createTextNode(' ')); status.appendChild(retry); });
+ }
+ input.addEventListener('input',function(){ active=0; draw(); });
+ input.addEventListener('keydown',function(ev){
+  if(ev.key==='ArrowDown'&&filtered.length){ ev.preventDefault(); active=Math.min(active+1,filtered.length-1); draw(); }
+  else if(ev.key==='ArrowUp'&&filtered.length){ ev.preventDefault(); active=Math.max(active-1,0); draw(); }
+  else if(ev.key==='Enter'){ ev.preventDefault(); run(filtered[active]); }
+ });
+ var body=el('div',{class:'plc-form'},[input,status,list]);
+ var dlgApi=PLC.openDialog({title:t('Command palette'),body:body,wide:true,hideSubmit:true,cancelLabel:t('Close')});
+ draw(); loadBoards();
+}
+document.addEventListener('keydown',function(ev){
+ /* Palette first: Ctrl/Cmd+K is the one modifier shortcut, and it must not
+    open inside a textarea (NN-SP-04). */
+ if((ev.ctrlKey||ev.metaKey)&&!ev.altKey&&String(ev.key).toLowerCase()==='k'){
+  if(isEditableTarget(ev.target)) return;
+  ev.preventDefault(); openPalette(); return;
+ }
+ if(ev.defaultPrevented||ev.isComposing||ev.altKey||ev.metaKey||ev.ctrlKey) return;
+ if(!shortcutsEnabled) return;
+ if(isEditableTarget(ev.target)) return;
+ if(document.querySelector('dialog.plc-dialog[open]')) return;
+ var cardFocused=!!focusedCardNode();
+ for(var i=0;i<KEYMAP.length;i++){
+  var k=KEYMAP[i];
+  if(k.displayOnly||k.key!==ev.key) continue;
+  if(k.scope==='card'&&!cardFocused) continue;
+  if(k.scope==='palette') continue;
+  var ran=false; try{ ran=!!k.run(); }catch(e){ ran=false; }
+  if(ran) ev.preventDefault();
+  return;
+ }
+});
+var shortcutsBtn=qs('#plc-shortcuts-btn');
+if(shortcutsBtn) shortcutsBtn.addEventListener('click',openShortcutsSheet);
+
+/* S8 (FM-DP-01): 30s version poll, only on a visible board with no open
+   dialog/composer/menu and no request in flight. Backoff 30→60→120→300s,
+   reset on success; a 404 stops polling. A change re-renders the board
+   while keeping filters/search/sort/URL, restores the scroll offset and
+   announces once - focus is never moved. */
+var boardVersion=null, pollDelay=30000, pollTimer=null, versionInFlight=false;
+function scheduleVersionPoll(){ if(pollTimer!==null) window.clearTimeout(pollTimer); pollTimer=window.setTimeout(checkVersion,pollDelay); }
+function checkVersion(){
+ pollTimer=null;
+ if(!boardId||document.hidden) return;
+ if(versionInFlight||qs('dialog.plc-dialog[open]')||quickAddColumn!==null||columnMenuFor!==null){ scheduleVersionPoll(); return; }
+ versionInFlight=true;
+ api('/boards/'+boardId+'/version').then(function(d){
+  versionInFlight=false;
+  var next=String(d.version||'');
+  if(boardVersion!==null&&next!==boardVersion){ boardVersion=next; refreshFromVersion(); }
+  else if(boardVersion===null) boardVersion=next;
+  pollDelay=30000; scheduleVersionPoll();
+ }).catch(function(e){
+  versionInFlight=false;
+  if(e&&e.status===404) return;
+  pollDelay=Math.min(pollDelay*2,300000); scheduleVersionPoll();
+ });
+}
+function refreshFromVersion(){
+ var scrollY=window.scrollY||0;
+ var done=render();
+ function finish(){ try{ window.scrollTo(0,scrollY); }catch(e){} announce(t('Board updated.')); }
+ if(done&&done.then) done.then(finish); else finish();
+}
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ pollDelay=30000; checkVersion(); } });
+
 boardId=boardFromUrl();
+initCollapsedColumns();
 initFiltersFromUrl();
 /* Back/forward between board URLs re-reads the filter params (the URL is
    the state; replaceState never adds an entry per toggle). */
@@ -1261,12 +1837,28 @@ window.addEventListener('popstate',function(){ initFiltersFromUrl(); if(!boardDa
 document.addEventListener('keydown',function(ev){ if(ev.key==='Escape'&&columnMenuFor!==null){ ev.stopPropagation(); closeColumnMenu(true); } });
 document.addEventListener('click',function(ev){ if(columnMenuFor===null) return; var menu=document.getElementById('plc-column-menu-'+columnMenuFor); if(menu&&menu.parentNode&&menu.parentNode.contains(ev.target)) return; closeColumnMenu(false); });
 var clearBtn=qs('#plc-clear-filters'); if(clearBtn) clearBtn.addEventListener('click',clearFilters);
+/* S7 (FM-PV-04): search is debounced and filters client-side (zero requests);
+   sort is a view of the same column data. Both persist through the URL. */
+var searchInput=qs('#plc-board-search');
+var applySearch=PLC.debounce(function(){
+ if(!searchInput) return;
+ searchQuery=String(searchInput.value||'').trim().slice(0,200);
+ var sc=qs('#plc-board-search-clear'); if(sc) sc.hidden=searchQuery==='';
+ writeFilterUrl(); drawBoard();
+},150);
+if(searchInput) searchInput.addEventListener('input',applySearch);
+var searchClear=qs('#plc-board-search-clear');
+if(searchClear) searchClear.addEventListener('click',function(){ if(searchInput) searchInput.value=''; searchQuery=''; sortMode='position'; var ssel=qs('#plc-board-sort'); if(ssel) ssel.value='position'; searchClear.hidden=true; writeFilterUrl(); drawBoard(); if(searchInput) searchInput.focus(); });
+var sortSelect=qs('#plc-board-sort');
+if(sortSelect) sortSelect.addEventListener('change',function(){ sortMode=['position','due','title','updated'].indexOf(sortSelect.value)>=0?sortSelect.value:'position'; writeFilterUrl(); drawBoard(); });
 var shareBtn=qs('#plc-share-btn'); if(shareBtn) shareBtn.addEventListener('click',openShareDialog);
 var actionsBtn=qs('#plc-board-actions-btn'); if(actionsBtn) actionsBtn.addEventListener('click',openBoardActions);
+var archiveBtn=qs('#plc-archive-btn'); if(archiveBtn) archiveBtn.addEventListener('click',openArchiveDialog);
 var onMqChange=function(){ if(boardData) drawBoard(); };
 if(mobileMq.addEventListener) mobileMq.addEventListener('change',onMqChange);
 else if(mobileMq.addListener) mobileMq.addListener(onMqChange);
 qs('#plc-add-column-btn').addEventListener('click',function(){ if(!boardId) return; promptText(t('Column title')).then(function(title){ if(title) return api('/boards/'+boardId+'/columns',{method:'POST',json:{title:title}}); }).then(render).catch(PLC.handleError); });
 qs('#plc-teacher-dismiss').addEventListener('click',function(){ qs('#plc-teacher').hidden=true; api('/settings/personal',{method:'POST',json:{teacherDismissed:true}}).catch(function(){}); });
 render();
+scheduleVersionPoll();
 })();

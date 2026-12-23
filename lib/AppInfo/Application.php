@@ -45,6 +45,8 @@ class Application extends App implements IBootstrap {
    ));
    $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\AgentAuthMiddleware::class);
    $ctx->registerEventListener(\OCP\User\Events\UserDeletedEvent::class, \OCA\PlanCheck\Listener\AgentUserDeletedListener::class);
+   $ctx->registerEventListener(\OCP\User\Events\UserDeletedEvent::class, \OCA\PlanCheck\Listener\SavedViewUserDeletedListener::class);
+   $ctx->registerEventListener(\OCP\User\Events\UserDeletedEvent::class, \OCA\PlanCheck\Listener\TemplateUserDeletedListener::class);
  }
  public function boot(IBootContext $ctx): void {
    $c=$ctx->getAppContainer();

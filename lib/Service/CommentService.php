@@ -29,6 +29,7 @@ class CommentService
 		private readonly MarkdownRenderer $markdown,
 		private readonly IUserManager $userManager,
 		private readonly NotificationService $notifications,
+		private readonly WatcherService $watchers,
 	) {
 	}
 
@@ -52,6 +53,9 @@ class CommentService
 			'commentId' => (int)$comment->getId(),
 		]);
 		$this->notifyMentions($card, $board, $authorUid, $body);
+		/* S4 (FM-CO-02): commenting auto-watches and notifies the other watchers. */
+		$this->watchers->autoWatch($card, $authorUid);
+		$this->notifications->watcherEvent($board, $card, $authorUid, 'card_commented', $this->watchers->watcherUids($card));
 		return $comment;
 	}
 

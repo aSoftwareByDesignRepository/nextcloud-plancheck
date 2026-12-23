@@ -347,17 +347,45 @@ if(personalForm){
     var host=$('plc-teacher-state'); if(!host) return;
     host.textContent=d.teacherDismissed?t('The board tip is hidden. Show it again any time.'):t('The board tip is shown on your boards.');
   }
+  /* S6 (FM-SV-05): the catalog comes from the server (one whitelist);
+     critical verbs render disabled with a hint. */
+  function historyHidden(){
+    var host=$('plc-history-verbs'); var out=[];
+    if(host) Array.prototype.forEach.call(host.querySelectorAll('input[type=checkbox]'),function(cb){ if(cb.checked) out.push(cb.value); });
+    return out;
+  }
+  function renderHistoryVerbs(d){
+    var host=$('plc-history-verbs'); if(!host) return;
+    host.innerHTML='';
+    var hidden=d.historyVerbsHidden||[];
+    (d.historyVerbCatalog||[]).forEach(function(entry){
+      var id='plc-history-verb-'+entry.verb;
+      var cb=el('input',{type:'checkbox',id:id,value:entry.verb});
+      cb.checked=entry.hideable&&hidden.indexOf(entry.verb)>=0;
+      if(!entry.hideable) cb.disabled=true;
+      var row=el('div',{class:'plc-form-row'},[el('label',{class:'plc-switch-label','for':id},[cb,document.createTextNode(' '+entry.label)])]);
+      if(!entry.hideable) row.appendChild(el('p',{class:'plc-hint',text:t('This entry cannot be hidden.')}));
+      host.appendChild(row);
+    });
+  }
   personalForm.addEventListener('submit',function(ev){
     ev.preventDefault(); if(!pGuard.tryStart()) return;
-    api('/settings/personal',{method:'POST',json:{notifOptout:$('plc-notif-optout').checked}}).then(function(d){ PLC.toast(t('Saved')); renderTeacher(d); }).catch(PLC.handleError).then(function(){ pGuard.end(); });
+    api('/settings/personal',{method:'POST',json:{notifOptout:$('plc-notif-optout').checked,shortcutsEnabled:$('plc-shortcuts-enabled').checked,historyVerbsHidden:historyHidden()}}).then(function(d){ PLC.toast(t('Saved')); renderTeacher(d); renderHistoryVerbs(d); }).catch(PLC.handleError).then(function(){ pGuard.end(); });
   });
   var showBtn=$('plc-teacher-show');
   if(showBtn) showBtn.addEventListener('click',function(){
     showBtn.disabled=true;
     api('/settings/personal',{method:'POST',json:{teacherDismissed:false}}).then(function(d){ PLC.toast(t('Saved')); renderTeacher(d); }).catch(PLC.handleError).then(function(){ showBtn.disabled=false; });
   });
+  var showAll=$('plc-history-verbs-show-all');
+  if(showAll) showAll.addEventListener('click',function(){
+    showAll.disabled=true;
+    api('/settings/personal',{method:'POST',json:{historyVerbsHidden:[]}}).then(function(d){ renderHistoryVerbs(d); PLC.toast(t('Saved')); }).catch(PLC.handleError).then(function(){ showAll.disabled=false; });
+  });
   api('/settings/personal').then(function(d){
     if($('plc-notif-optout')) $('plc-notif-optout').checked=!!d.notifOptout;
+    if($('plc-shortcuts-enabled')) $('plc-shortcuts-enabled').checked=d.shortcutsEnabled!==false;
+    renderHistoryVerbs(d);
     renderTeacher(d);
   }).catch(function(e){ PLC.handleError(e); });
 }

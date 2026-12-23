@@ -9,18 +9,36 @@ use OCA\PlanCheck\Service\IconCatalog;
   <nav class="plc-segmented" aria-label="<?php p($l->t('Board views')); ?>">
    <a class="plc-segmented__item" href="<?php p($_['urls']['boardView'] ?? '#'); ?>" aria-current="page"><?php p($l->t('Board')); ?></a>
    <a class="plc-segmented__item" id="plc-timeline-link" href="<?php p($_['urls']['boardTimeline'] ?? '#'); ?>"><?php p($l->t('Timeline')); ?></a>
+   <a class="plc-segmented__item" href="<?php p($_['urls']['boardCalendar'] ?? '#'); ?>"><?php p($l->t('Calendar')); ?></a>
   </nav>
 
   <div class="plc-board-filters-row">
    <div id="plc-board-filters" class="plc-board-filters"></div>
-   <span id="plc-filter-count" class="plc-list-head__count" aria-live="polite"></span>
-   <button type="button" class="plc-btn plc-btn--tertiary" id="plc-clear-filters" hidden><?php p($l->t('Clear filters')); ?></button>
+   <span class="plc-filter-meta">
+    <span id="plc-filter-count" class="plc-list-head__count" aria-live="polite"></span>
+    <button type="button" class="plc-btn plc-btn--tertiary" id="plc-clear-filters" hidden><?php p($l->t('Clear filters')); ?></button>
+   </span>
+  </div>
+
+  <div id="plc-saved-views" class="plc-saved-views"></div>
+
+  <div class="plc-board-search-row" role="search" aria-label="<?php p($l->t('Search cards')); ?>">
+   <input type="search" id="plc-board-search" class="plc-input" placeholder="<?php p($l->t('Search cards…')); ?>" aria-label="<?php p($l->t('Search cards')); ?>">
+   <button type="button" class="plc-btn plc-btn--tertiary" id="plc-board-search-clear" hidden><?php p($l->t('Clear')); ?></button>
+   <select id="plc-board-sort" class="plc-select" aria-label="<?php p($l->t('Sort cards')); ?>">
+    <option value="position"><?php p($l->t('Sort: Manual order')); ?></option>
+    <option value="due"><?php p($l->t('Sort: Due date')); ?></option>
+    <option value="title"><?php p($l->t('Sort: Title')); ?></option>
+    <option value="updated"><?php p($l->t('Sort: Last updated')); ?></option>
+   </select>
   </div>
 
   <span class="plc-board-toolbar__spacer"></span>
+  <button type="button" class="plc-btn plc-btn--secondary" id="plc-archive-btn"><?php print_unescaped(IconCatalog::render('inbox')); ?> <?php p($l->t('Archive')); ?></button>
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-share-btn" hidden><?php p($l->t('Share')); ?></button>
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-board-actions-btn" hidden><?php p($l->t('Board actions')); ?></button>
   <button type="button" class="plc-btn plc-btn--secondary" id="plc-add-column-btn" hidden><?php p($l->t('Add column')); ?></button>
+  <button type="button" class="plc-btn plc-btn--tertiary plc-btn--icon" id="plc-shortcuts-btn" aria-label="<?php p($l->t('Keyboard shortcuts')); ?>" aria-keyshortcuts="?">?</button>
  </div>
 
  <p class="plc-hint" id="plc-teacher"<?php if(!empty($_['teacherDismissed'])): ?> hidden<?php endif; ?>><?php p($l->t('Drag cards between columns — or open a card to move it.')); ?> <button type="button" id="plc-teacher-dismiss" class="plc-btn plc-btn--tertiary"><?php p($l->t('Dismiss')); ?></button></p>
@@ -58,4 +76,9 @@ use OCA\PlanCheck\Service\IconCatalog;
   <template data-plc-icon="calendar-clock"><?php print_unescaped(IconCatalog::render('calendar-clock')); ?></template>
   <template data-plc-icon="file-text"><?php print_unescaped(IconCatalog::render('file-text')); ?></template>
   <template data-plc-icon="paperclip"><?php print_unescaped(IconCatalog::render('paperclip')); ?></template>
+  <template data-plc-icon="bell"><?php print_unescaped(IconCatalog::render('bell')); ?></template>
+  <template data-plc-icon="blocks"><?php print_unescaped(IconCatalog::render('blocks')); ?></template>
+  <template data-plc-icon="repeat"><?php print_unescaped(IconCatalog::render('repeat')); ?></template>
+  <template data-plc-icon="chevron-right"><?php print_unescaped(IconCatalog::render('chevron-right')); ?></template>
+  <template data-plc-icon="external-link"><?php print_unescaped(IconCatalog::render('external-link')); ?></template>
 </section>

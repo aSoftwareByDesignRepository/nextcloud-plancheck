@@ -21,6 +21,12 @@ use OCP\AppFramework\Db\Entity;
 /** @method string getCreatedAt() @method void setCreatedAt(string $createdAt) */
 /** @method string getUpdatedAt() @method void setUpdatedAt(string $updatedAt) */
 /** @method ?string getDeletedAt() @method void setDeletedAt(?string $deletedAt) */
+/** @method int getBlocked() @method void setBlocked(int $blocked) */
+/** @method ?string getBlockedReason() @method void setBlockedReason(?string $blockedReason) */
+/** @method ?string getBlockedAt() @method void setBlockedAt(?string $blockedAt) */
+/** @method ?string getRecurrence() @method void setRecurrence(?string $recurrence) */
+/** @method ?int getRecurrenceSourceId() @method void setRecurrenceSourceId(?int $recurrenceSourceId) */
+/** @method int getRecurrenceIndex() @method void setRecurrenceIndex(int $recurrenceIndex) */
 class Card extends Entity {
 	protected int $boardId = 0;
 	protected int $columnId = 0;
@@ -36,6 +42,12 @@ class Card extends Entity {
 	protected string $createdAt = '';
 	protected string $updatedAt = '';
 	protected ?string $deletedAt = null;
+	protected int $blocked = 0;
+	protected ?string $blockedReason = null;
+	protected ?string $blockedAt = null;
+	protected ?string $recurrence = null;
+	protected ?int $recurrenceSourceId = null;
+	protected int $recurrenceIndex = 0;
 	public function __construct() {
 		$this->addType('boardId', 'integer');
 		$this->addType('columnId', 'integer');
@@ -51,5 +63,11 @@ class Card extends Entity {
 		$this->addType('createdAt', 'string');
 		$this->addType('updatedAt', 'string');
 		$this->addType('deletedAt', 'string');
+		$this->addType('blocked', 'integer');
+		$this->addType('blockedReason', 'string');
+		$this->addType('blockedAt', 'string');
+		$this->addType('recurrence', 'string');
+		$this->addType('recurrenceSourceId', 'integer');
+		$this->addType('recurrenceIndex', 'integer');
 	}
 }

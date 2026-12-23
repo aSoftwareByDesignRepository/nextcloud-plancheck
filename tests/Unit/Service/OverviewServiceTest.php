@@ -104,6 +104,7 @@ final class OverviewServiceTest extends TestCase {
 			$this->card(107, 2, 21, 'Archived board card', '2026-12-01 00:00:00'),
 			$this->card(108, 1, 11, 'Other person card', '2026-12-01 00:00:00'),
 		];
+		$cards[0]->setBlocked(1); $cards[0]->setBlockedReason('waiting for vendor');
 		$asg = [$this->assignee(101, 'me'), $this->assignee(102, 'me'), $this->assignee(103, 'me'), $this->assignee(104, 'me'), $this->assignee(105, 'me'), $this->assignee(106, 'me'), $this->assignee(107, 'me'), $this->assignee(108, 'bob')];
 		$svc = $this->service($boards, [1 => 'editor'], $cards, $cols, $asg);
 		$env = $svc->overview('me', 'my', null, 14, null);
@@ -113,8 +114,11 @@ final class OverviewServiceTest extends TestCase {
 		self::assertSame([102], array_column($env['groups'][1]['cards'], 'id'));
 		self::assertSame(5, $env['totalMatching'], 'done-column + archived-board + other-person cards excluded');
 		self::assertSame(['active' => 5, 'mine' => 5, 'overdue' => 1, 'dueSoon' => 2, 'noDate' => 1], $env['totals']);
+		self::assertSame(1, $env['blockedCount']);
+		self::assertSame([101], array_column($env['blockedCards'], 'cardId'));
+		self::assertSame('waiting for vendor', $env['blockedCards'][0]['blockedReason']);
 		$dto = $env['groups'][0]['cards'][0];
-		self::assertSame(['id', 'boardId', 'boardTitle', 'columnId', 'columnTitle', 'isDoneColumn', 'title', 'startAt', 'dueAt', 'estMinutes', 'bookedMinutes', 'checklist', 'assignees', 'labelIds', 'signals', 'links', 'linksOverflow'], array_keys($dto));
+		self::assertSame(['id', 'boardId', 'boardTitle', 'columnId', 'columnTitle', 'isDoneColumn', 'title', 'blocked', 'blockedReason', 'startAt', 'dueAt', 'estMinutes', 'bookedMinutes', 'checklist', 'assignees', 'labelIds', 'signals', 'links', 'linksOverflow'], array_keys($dto));
 		self::assertArrayNotHasKey('descriptionMd', $dto, 'AC-1.6 sanctioned diff');
 		self::assertSame(['overdue'], $dto['signals']);
 		foreach ($dto['signals'] as $sig) self::assertContains($sig, OverviewService::SIGNAL_PRIORITY, 'signal ids only, no sentences (AC-7.2)');
@@ -379,5 +383,30 @@ final class OverviewServiceTest extends TestCase {
 		$svc = $this->service([$this->board(1, 'Alpha')], [1 => 'viewer'], [$this->card(501, 1, 11, 'Ghost card')], [$this->col(11, 1, 'To do', 1024)], [$this->assignee(501, 'ghost')]);
 		$env = $svc->overview('me', 'person', null, 14, null);
 		self::assertSame('ghost', $env['people'][0]['displayName']);
+	}
+
+	/* S6 (FM-SV-03): progress is manager-scoped and uses fixed definitions. */
+	public function testProgressReportsOnlyManagedBoards(): void {
+		$boards = [$this->board(1, 'Alpha'), $this->board(2, 'Beta')];
+		$cols = [$this->col(11, 1, 'To do', 1024), $this->col(12, 1, 'Done', 2048, 1), $this->col(21, 2, 'To do', 1024)];
+		$cards = [
+			$this->card(101, 1, 11, 'Late card', '2026-12-10 10:00:00'),
+			$this->card(102, 1, 12, 'Finished card'),
+			$this->card(103, 1, 11, 'Blocked card'),
+			$this->card(201, 2, 21, 'Other board card'),
+		];
+		$cards[2]->setBlocked(1);
+		$svc = $this->service($boards, [1 => 'manager', 2 => 'viewer'], $cards, $cols, []);
+		$env = $svc->overview('me', 'progress', null, 14, null);
+		self::assertCount(1, $env['progress'], 'only boards I manage');
+		$row = $env['progress'][0];
+		self::assertSame(1, $row['boardId']);
+		self::assertSame(3, $row['cards']);
+		self::assertSame(1, $row['done']);
+		self::assertSame(1, $row['overdue']);
+		self::assertSame(1, $row['blocked']);
+		self::assertSame(0, $row['wipBreaches']);
+		self::assertSame(33, $row['donePercent']);
+		self::assertSame(['boardId', 'title', 'cards', 'done', 'overdue', 'blocked', 'wipBreaches', 'donePercent'], array_keys($row));
 	}
 }

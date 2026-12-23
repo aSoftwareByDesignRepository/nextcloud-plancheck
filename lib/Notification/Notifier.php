@@ -9,7 +9,7 @@ class Notifier implements INotifier {
    if($n->getApp()!=='plancheck') throw new UnknownNotificationException();
    $l=$this->lf->get('plancheck',$languageCode); $p=$n->getSubjectParameters();
    $title=(string)($p['cardTitle']??'card'); $board=(string)($p['boardTitle']??'');
-   $map=['card_assigned'=>$l->t('Assigned: %1$s on %2$s',[$title,$board]),'card_due'=>$l->t('Due: %1$s on %2$s',[$title,$board]),'card_due_soon'=>$l->t('Due soon: %1$s on %2$s',[$title,$board]),'card_mentioned'=>$l->t('%1$s mentioned you on %2$s',[$title,$board])];
+   $map=['card_assigned'=>$l->t('Assigned: %1$s on %2$s',[$title,$board]),'card_due'=>$l->t('Due: %1$s on %2$s',[$title,$board]),'card_due_soon'=>$l->t('Due soon: %1$s on %2$s',[$title,$board]),'card_mentioned'=>$l->t('%1$s mentioned you on %2$s',[$title,$board]),'card_commented'=>$l->t('Commented: %1$s on %2$s',[$title,$board]),'card_moved'=>$l->t('Moved: %1$s on %2$s',[$title,$board]),'card_updated'=>$l->t('Updated: %1$s on %2$s',[$title,$board])];
    $s=$map[$n->getSubject()]??null; if($s===null) throw new UnknownNotificationException();
    $n->setParsedSubject($s)->setRichSubject($s,[]);
    return $n;

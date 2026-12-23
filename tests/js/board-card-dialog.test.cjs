@@ -51,6 +51,22 @@ class FakeEl {
   }
   getBoundingClientRect() { return this._rect || { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
   contains(n) { if (!n) return false; let hit = false; walkAll(this, (x) => { if (x === n) hit = true; }); return hit; }
+  closest(sel) {
+    const parts = String(sel).split(',').map((s) => s.trim());
+    let n = this;
+    while (n && n.tagName) {
+      for (const s of parts) {
+        if (s.startsWith('.')) { if (String(n.className || '').split(/\s+/).includes(s.slice(1))) return n; }
+        else if (s.startsWith('[')) {
+          const m = s.match(/^\[([\w-]+)(?:="([^"]*)")?\]$/);
+          if (m && n.getAttribute && n.getAttribute(m[1]) !== null && (m[2] === undefined || n.getAttribute(m[1]) === m[2])) return n;
+        } else if (n.tagName === s.toUpperCase()) return n;
+      }
+      n = n.parentNode;
+    }
+    return null;
+  }
+  remove() { if (this.parentNode && this.parentNode.children) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); } this.parentNode = null; }
   setAttribute(k, v) { this.attributes[k] = String(v); }
   getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; }
   removeAttribute(k) { delete this.attributes[k]; }
@@ -139,6 +155,7 @@ const IDS = [
   'plc-guest-panel', 'plc-guest-details', 'plc-guest-body',
   'plc-chain-panel', 'plc-chain-body',
   'plc-new-board-btn', 'plc-add-column-btn', 'plc-teacher', 'plc-teacher-dismiss',
+  'plc-shortcuts-btn', 'plc-saved-views', 'plc-board-search', 'plc-board-search-clear', 'plc-board-sort',
 ];
 
 const boardFixture = {
@@ -165,6 +182,7 @@ const cardFixture = {
 
 async function boot(apiCalls, dialogs, pickerState, opts) {
   opts = opts || {};
+  focusedElement = null;
   const byId = {};
   IDS.forEach((id) => { const e = new FakeEl('div'); e.id = id; byId[id] = e; });
   const docHandlers = {};
@@ -177,6 +195,10 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
       return hit;
     },
     querySelector: (sel) => {
+      if (sel === 'dialog.plc-dialog[open]') {
+        const opened = dialogs.filter((d) => d.api.dialog.open)[0];
+        return opened ? opened.api.dialog : null;
+      }
       if (sel.startsWith('#')) {
         const id = sel.slice(1);
         let hit = null;
@@ -197,6 +219,15 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
       });
       return hit;
     },
+    querySelectorAll: (sel) => {
+      const out = [];
+      if (!sel.startsWith('.')) return out;
+      const cls = sel.slice(1).split('[')[0];
+      walkAll(byId['plc-board'], (n) => {
+        if (n !== byId['plc-board'] && String(n.className || '').split(/\s+/).includes(cls)) out.push(n);
+      });
+      return out;
+    },
     createElement: (tag) => new FakeEl(tag),
     createTextNode: (txt) => ({ textContent: String(txt) }),
     addEventListener(type, fn) { (docHandlers[type] = docHandlers[type] || []).push(fn); },
@@ -213,6 +244,12 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
   const api = (path, o) => {
     apiCalls.push({ path, opts: o });
     const m = (o && o.method) || 'GET';
+    if (path.indexOf('/saved-views') === 0) {
+      if (m === 'GET') return Promise.resolve({ views: opts.savedViews || [] });
+      if (m === 'POST') return opts.savedViewCreate ? opts.savedViewCreate(o) : Promise.resolve({ view: { id: 2, name: o.json.name, boardId: 5, filter: o.json.filter } });
+      if (m === 'PATCH') return Promise.resolve({ view: { id: 1, name: o.json.name } });
+      if (m === 'DELETE') return Promise.resolve({ deleted: true });
+    }
     if (path === '/boards/5/labels') return opts.labelsPromise ? opts.labelsPromise() : Promise.resolve({ labels: opts.labels || [{ id: 1, title: 'Bug', colorKey: 'red' }] });
     if (path === '/boards/5/cards' && m === 'POST') return Promise.resolve({ card: { id: 44, columnId: o.json.columnId, title: o.json.title, revision: 1 } });
     if (path === '/boards/5/activity?limit=50') return Promise.resolve({ activity: [] });
@@ -232,6 +269,8 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
     if (path === '/cards/42' && m === 'GET') return Promise.resolve({ card: Object.assign({}, opts.card || cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'DELETE') return Promise.resolve({ archived: true });
     if (path === '/cards/42/move' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { columnId: o.json.columnId }), wipExceeded: false, columnId: o.json.columnId });
+    if (path === '/cards/42/watch' && m === 'POST') return Promise.resolve({ watching: true, watcherCount: 2 });
+    if (path === '/cards/42/watch' && m === 'DELETE') return Promise.resolve({ watching: false, watcherCount: 1 });
     if (path === '/cards/42/restore' && m === 'POST') return Promise.resolve({ card: Object.assign({}, cardFixture.card, { role: boardRole }) });
     if (path === '/cards/42' && m === 'PATCH') {
       if (opts.cardPatch) return opts.cardPatch(o);
@@ -246,6 +285,9 @@ async function boot(apiCalls, dialogs, pickerState, opts) {
     return Promise.resolve({});
   };
   const PLC = {
+    boot: opts.boot || {},
+    n: (sg, pl, count) => (count === 1 ? sg : pl),
+    prefs: { shortcutsEnabled: opts.shortcutsEnabled !== false },
     t: (s, vars) => {
       let i = 0;
       return String(s).replace(/%s/g, () => String(Array.isArray(vars) ? vars[i++] : vars));
@@ -597,10 +639,428 @@ async function main() {
   assert(findByText(viewerBody, 'Move card') === null, 'viewer card dialog hides Move card');
   assert(findClass(viewerBody, 'plc-card-detail__toolbar') === null, 'viewer card dialog has no action toolbar');
 
+  await speedSuite();
+  await collaborationSuite();
+  await signalsSuite();
+  await savedViewsSuite();
+  await planningViewsSuite();
   await calmBoardSuite();
 
   if (failures === 0) process.stdout.write('board-card-dialog.test.cjs: ALL PASS\n');
   process.exit(failures ? 1 : 0);
+}
+
+/* ================= S3 Speed (FM-SP-01..05) =================
+   Behavioural pins for the shortcut engine, sheet, card keys and palette. */
+async function speedSuite() {
+  boardRole = 'owner';
+  const speedBoard = () => ({
+    board: { id: 5, title: 'B', role: 'owner' },
+    columns: [
+      { id: 7, title: 'Col', wipCount: 2, wipLimit: null, isDone: false, position: 1024, cards: [
+        { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: ['alice'], assigneeNames: { alice: 'Alice' }, labelIds: [], checklist: { done: 0, total: 0 }, updatedAt: localStamp(3600000) },
+        { id: 43, columnId: 7, title: 'Card B', revision: 1, position: 2048, assignees: ['bob'], labelIds: [], checklist: { done: 0, total: 0 }, updatedAt: localStamp(25 * 3600000) },
+      ] },
+      { id: 8, title: 'Other', wipCount: 0, wipLimit: null, isDone: false, position: 2048, cards: [] },
+    ],
+    shares: [{ id: 1, ptype: 'user', participantId: 'alice', role: 'editor' }],
+  });
+  const press = (ctx, key, extra) => {
+    const ev = Object.assign({
+      key,
+      target: ctx.sandbox.document.activeElement || new FakeEl('div'),
+      defaultPrevented: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() {},
+    }, extra || {});
+    (ctx.docHandlers.keydown || []).forEach((fn) => fn(ev));
+    return ev;
+  };
+  const openBoard = (opts) => boot([], [], { selected: [], cfg: null }, Object.assign({ board: speedBoard() }, opts || {}));
+
+  // FM-SP-01/03: j/k walk visible cards in DOM order, no wrap.
+  {
+    const ctx = await openBoard();
+    const cards = ctx.sandbox.document.querySelectorAll('.plc-kanban-card');
+    assert(cards.length === 2, 'S3: two cards visible, got ' + cards.length);
+    press(ctx, 'j');
+    assert(ctx.sandbox.document.activeElement === cards[0], 'S3: j focuses the first card');
+    press(ctx, 'j');
+    assert(ctx.sandbox.document.activeElement === cards[1], 'S3: j moves to the next card');
+    press(ctx, 'j');
+    assert(ctx.sandbox.document.activeElement === cards[1], 'S3: j stops at the last card (no wrap)');
+    press(ctx, 'k');
+    assert(ctx.sandbox.document.activeElement === cards[0], 'S3: k moves back');
+    press(ctx, 'k');
+    assert(ctx.sandbox.document.activeElement === cards[0], 'S3: k stops at the first card (no wrap)');
+
+    // FM-SP-03 AC-2: o opens the focused card.
+    press(ctx, 'o');
+    await flush();
+    assert(ctx.dialogs.length === 1 && ctx.dialogs[0].cfg.title === 'Card A', 'S3: o opens the focused card, got ' + (ctx.dialogs[0] && ctx.dialogs[0].cfg.title));
+
+    // FM-SP-01 guard: while a kernel dialog is open, board keys do not run.
+    const activeInDialog = ctx.sandbox.document.activeElement;
+    press(ctx, 'j');
+    assert(ctx.sandbox.document.activeElement === activeInDialog, 'S3: keys do not move focus behind an open dialog');
+  }
+
+  // FM-SP-03 AC-3: i toggles the current user through the assignee API with CAS.
+  {
+    const ctx = await openBoard();
+    press(ctx, 'j');
+    press(ctx, 'i');
+    await flush();
+    const put = ctx.apiCalls.filter((c) => c.path === '/cards/42/assignees' && c.opts && c.opts.method === 'PUT')[0];
+    assert(put !== undefined, 'S3: i sends the assignee PUT');
+    assert(put && JSON.stringify(put.opts.json.assignees) === '[]' && put.opts.json.expectedRevision === 3, 'S3: i sends the full set + revision, got ' + JSON.stringify(put && put.opts.json));
+    assert(ctx.byId['plc-live-region'].textContent === 'Unassigned from you', 'S3: i announces the change, got ' + JSON.stringify(ctx.byId['plc-live-region'].textContent));
+  }
+
+  // FM-SP-03 AC-4: m opens the card and lands in its comment box.
+  {
+    const ctx = await openBoard();
+    press(ctx, 'j');
+    press(ctx, 'm');
+    await flush();
+    const ta = findById(ctx.dialogs[0].api.body, 'plc-card-comment-42');
+    assert(ta !== null, 'S3: m opens the card detail with a comment box');
+    assert(ctx.sandbox.document.activeElement === ta, 'S3: m focuses the comment box');
+  }
+
+  // FM-SP-03 AC-5: n opens the inline composer in the focused card's column.
+  {
+    const ctx = await openBoard();
+    press(ctx, 'j');
+    press(ctx, 'n');
+    const qi = findById(ctx.byId['plc-board'], 'plc-quick-add-input');
+    assert(qi !== null, 'S3: n opens the inline composer');
+    assert(ctx.sandbox.document.activeElement === qi, 'S3: n focuses the composer input');
+  }
+
+  // FM-SP-02: the sheet is generated from KEYMAP and the button always works.
+  {
+    const ctx = await openBoard({ shortcutsEnabled: false });
+    const ev = press(ctx, 'j');
+    assert(ctx.sandbox.document.activeElement === null, 'S3: disabled setting suppresses single-key shortcuts');
+    assert(ev.defaultPrevented === false, 'S3: a suppressed shortcut does not preventDefault');
+    ctx.byId['plc-shortcuts-btn'].fire('click');
+    assert(ctx.dialogs.length === 1 && ctx.dialogs[0].cfg.title === 'Keyboard shortcuts', 'S3: the toolbar button opens the sheet even when disabled');
+    let kbds = 0;
+    walkAll(ctx.dialogs[0].api.body, (n) => { if (n.tagName === 'KBD') kbds += 1; });
+    assert(kbds === 8, 'S3: sheet lists every KEYMAP entry, got ' + kbds);
+  }
+
+  // FM-SP-01 guards: editable target, IME, modifier.
+  {
+    const ctx = await openBoard();
+    const input = new FakeEl('input');
+    press(ctx, 'n', { target: input });
+    assert(findById(ctx.byId['plc-board'], 'plc-quick-add-input') === null, 'S3: n in an input types instead of opening the composer');
+    press(ctx, 'j', { isComposing: true });
+    assert(ctx.sandbox.document.activeElement === null, 'S3: IME composition suppresses shortcuts');
+    press(ctx, 'j', { ctrlKey: true });
+    assert(ctx.sandbox.document.activeElement === null, 'S3: a modifier suppresses single-key shortcuts');
+  }
+
+  // FM-SP-04: Ctrl/Cmd+K palette - filter, active option, Enter runs, cache.
+  {
+    const ctx = await openBoard();
+    press(ctx, 'k', { ctrlKey: true, target: new FakeEl('div') });
+    assert(ctx.dialogs.length === 1 && ctx.dialogs[0].cfg.title === 'Command palette', 'S3: Ctrl+K opens the palette');
+    const palette = ctx.dialogs[0].api.body;
+    const input = findById(palette, 'plc-palette-input');
+    assert(input !== null && input.getAttribute('role') === 'combobox' && input.getAttribute('aria-controls') === 'plc-palette-list', 'S3: palette input has combobox semantics');
+    input.value = 'tim';
+    input.fire('input');
+    const opts = [];
+    walkAll(palette, (n) => { if (n.getAttribute && n.getAttribute('role') === 'option') opts.push(n); });
+    assert(opts.length === 1 && opts[0].textContent === 'Go to timeline', 'S3: case-insensitive substring filter, got ' + JSON.stringify(opts.map((o) => o.textContent)));
+    assert(input.getAttribute('aria-activedescendant') === 'plc-palette-opt-0', 'S3: aria-activedescendant tracks the active option');
+    input.fire('keydown', { key: 'Enter', preventDefault() {} });
+    assert(ctx.dialogs[0].api.dialog.open === false, 'S3: running a command closes the palette');
+    assert(/\/boards\/5\/timeline$/.test(ctx.location.href), 'S3: Go to timeline navigates, got ' + JSON.stringify(ctx.location.href));
+    const boardsFetches = ctx.apiCalls.filter((c) => c.path === '/boards').length;
+    press(ctx, 'k', { ctrlKey: true, target: new FakeEl('div') });
+    const boardsFetches2 = ctx.apiCalls.filter((c) => c.path === '/boards').length;
+    assert(boardsFetches === 1 && boardsFetches2 === 1, 'S3: the board list is fetched once and cached, got ' + boardsFetches + '/' + boardsFetches2);
+    const input2 = findById(ctx.dialogs[1].api.body, 'plc-palette-input');
+    input2.value = 'zzz';
+    input2.fire('input');
+    let empty = null;
+    walkAll(ctx.dialogs[1].api.body, (n) => { if (!empty && n.textContent === 'No matching commands.') empty = n; });
+    assert(empty !== null, 'S3: empty command state is visible');
+  }
+}
+
+/* ================= S4 Collaboration (FM-CO-01/03/04) ================= */
+async function collaborationSuite() {
+  boardRole = 'owner';
+  const collabBoard = () => ({
+    board: { id: 5, title: 'B', role: 'owner' },
+    columns: [{ id: 7, title: 'Col', wipCount: 1, wipLimit: null, isDone: false, position: 1024, cards: [
+      { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: ['alice'], labelIds: [], checklist: { done: 0, total: 0 }, commentCount: 2, updatedAt: localStamp(3600000) },
+    ] }],
+    shares: [{ id: 1, ptype: 'user', participantId: 'alice', role: 'editor' }],
+  });
+
+  // FM-CO-04: one grouped count rendered as a text badge with an sr label.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: collabBoard() });
+    const badge = findByAttr(ctx.byId['plc-board'], 'data-badge', 'comments');
+    assert(badge !== null, 'S4: comment badge rendered');
+    assert(badge && badge.textContent.indexOf('2') >= 0 && badge.textContent.indexOf('Comments') >= 0, 'S4: comment badge carries the count and the sr label, got ' + JSON.stringify(badge && badge.textContent));
+  }
+
+  // FM-CO-01: watch toggle posts and deletes, reflecting server state.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: collabBoard() });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    const btn = findByText(ctx.dialogs[0].api.body, 'Watch');
+    assert(btn !== null && btn.getAttribute('aria-pressed') === 'false', 'S4: unwatched card renders Watch with aria-pressed=false');
+    btn.fire('click');
+    await flush();
+    assert(ctx.apiCalls.some((c) => c.path === '/cards/42/watch' && c.opts && c.opts.method === 'POST'), 'S4: Watch sends POST');
+    const ctx2 = await boot([], [], { selected: [], cfg: null }, { board: collabBoard(), card: Object.assign({}, cardFixture.card, { watching: true, watcherCount: 2 }) });
+    findByAttr(ctx2.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    const btn2 = findByText(ctx2.dialogs[0].api.body, 'Watching');
+    assert(btn2 !== null && btn2.getAttribute('aria-pressed') === 'true', 'S4: watched card renders Watching/pressed');
+    btn2.fire('click');
+    await flush();
+    assert(ctx2.apiCalls.some((c) => c.path === '/cards/42/watch' && c.opts && c.opts.method === 'DELETE'), 'S4: Watching sends DELETE');
+  }
+
+  // FM-SV-05: a hidden History verb is filtered, the others stay.
+  {
+    const activity = [
+      { id: 2, verb: 'card_moved', actorUid: 'bob', actorName: 'Bob', payload: { fromColumnId: 7, toColumnId: 7 }, createdAt: '2026-12-21 10:00:00' },
+      { id: 1, verb: 'card_updated', actorUid: 'alice', actorName: 'Alice', payload: { fields: ['title'] }, createdAt: '2026-12-21 09:00:00' },
+    ];
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: collabBoard(), activity, boot: { historyVerbsHidden: ['card_moved'] } });
+    findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click');
+    await flush();
+    const details = findClass(ctx.dialogs[0].api.body, 'plc-card-history');
+    details.open = true; details.fire('toggle');
+    await flush();
+    const text = findClass(details, 'plc-card-history__body').textContent;
+    assert(!text.includes('Moved from'), 'S6: hidden verb omitted from History, got ' + JSON.stringify(text));
+    assert(text.includes('Updated:'), 'S6: other verbs stay in History, got ' + JSON.stringify(text));
+  }
+
+  // FM-CO-03: #card-<id>-comment-<id> focuses and marks the anchored comment.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: collabBoard(), hash: '#card-42-comment-1' });
+    await settle();
+    assert(ctx.dialogs.length === 1, 'S4: comment deep link opens the card dialog, got ' + ctx.dialogs.length);
+    const comment = findById(ctx.dialogs[0].api.body, 'plc-comment-1');
+    assert(comment !== null, 'S4: anchored comment rendered with its stable id');
+    assert(comment.classList.contains('plc-comment--target'), 'S4: anchored comment marked for 2s');
+    assert(ctx.sandbox.document.activeElement === comment, 'S4: anchored comment receives focus');
+  }
+}
+
+/* ================= S5 Signals (FM-SG-01/02) ================= */
+async function signalsSuite() {
+  boardRole = 'owner';
+  const sigBoard = (blocked) => ({
+    board: { id: 5, title: 'B', role: 'owner' },
+    columns: [{ id: 7, title: 'Col', wipCount: 2, wipLimit: null, isDone: false, position: 1024, cards: [
+      { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: ['alice'], labelIds: [], checklist: { done: 0, total: 0 }, blocked: blocked, blockedReason: blocked ? 'waiting for vendor' : null, updatedAt: localStamp(3600000) },
+      { id: 43, columnId: 7, title: 'Card B', revision: 1, position: 2048, assignees: [], labelIds: [], checklist: { done: 0, total: 0 }, updatedAt: localStamp(3600000) },
+    ] }],
+    shares: [{ id: 1, ptype: 'user', participantId: 'alice', role: 'editor' }],
+  });
+  const sigCard = (blocked) => Object.assign({}, cardFixture.card, { blocked: blocked, blockedReason: blocked ? 'waiting for vendor' : null, blockedAt: blocked ? '2026-12-21 10:00:00' : null });
+  const openCard = async (ctx) => { findByAttr(ctx.byId['plc-board'], 'data-card-id', '42').fire('click'); await flush(); return ctx.dialogs[0].api.body; };
+
+  // Badge: text + sr label + reason title, never colour-only.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: sigBoard(true), card: sigCard(true) });
+    const badge = findByAttr(ctx.byId['plc-board'], 'data-badge', 'blocked');
+    assert(badge !== null && badge.textContent.indexOf('Blocked') >= 0, 'S5: blocked badge renders its text');
+    assert(badge && badge.getAttribute('title') === 'waiting for vendor', 'S5: blocked badge carries the reason as title');
+    const body = await openCard(ctx);
+    let chip = null;
+    walkAll(body, (n) => { if (!chip && n.className && String(n.className).indexOf('plc-badge--danger') >= 0 && n.textContent.indexOf('Blocked') === 0) chip = n; });
+    assert(chip !== null, 'S5: dialog chip shows Blocked');
+  }
+
+  // Quick filter: blocked only, and it combines with the URL contract.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: sigBoard(true), card: sigCard(true) });
+    let pill = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (!pill && n.getAttribute && n.getAttribute('data-filter-kind') === 'quick' && n.getAttribute('data-filter-value') === 'blocked') pill = n; });
+    assert(pill !== null, 'S5: Blocked quick pill renders');
+    pill.fire('click'); await flush();
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') !== null && findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') === null, 'S5: Blocked filter keeps only blocked cards');
+    assert(/fq=blocked/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'S5: fq=blocked is written to the URL');
+  }
+
+  // Switch saves immediately with CAS.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: sigBoard(false), card: sigCard(false) });
+    const body = await openCard(ctx);
+    const sw = findById(body, 'plc-card-blocked-42');
+    assert(sw !== null && sw.getAttribute('role') === 'switch', 'S5: blocked switch renders in More options');
+    sw.checked = true; sw.fire('change'); await flush();
+    const patch = ctx.apiCalls.filter((c) => c.path === '/cards/42' && c.opts && c.opts.method === 'PATCH').pop();
+    assert(patch && patch.opts.json.blocked === true && patch.opts.json.expectedRevision === 3, 'S5: switch PATCH carries blocked + revision, got ' + JSON.stringify(patch && patch.opts.json));
+  }
+
+  // Client validation: 191 chars blocks the request and renders the inline message.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: sigBoard(true), card: sigCard(true) });
+    const body = await openCard(ctx);
+    const input = findById(body, 'plc-card-blocked-reason-42');
+    assert(input !== null && input.getAttribute('maxlength') === '190', 'S5: reason input capped at 190');
+    input.value = 'x'.repeat(191);
+    findByText(body, 'Save').fire('click'); await flush();
+    const reasonPatch = ctx.apiCalls.filter((c) => c.path === '/cards/42' && c.opts && c.opts.method === 'PATCH' && c.opts.json && 'blockedReason' in c.opts.json);
+    assert(reasonPatch.length === 0, 'S5: 191-char reason sends no request');
+    let errText = null;
+    walkAll(body, (n) => { if (!errText && n.className && String(n.className).indexOf('plc-field-error') >= 0) errText = n.textContent; });
+    assert(errText === 'The reason is too long.', 'S5: inline too-long message, got ' + JSON.stringify(errText));
+  }
+
+  // Server 422 field mapping keeps the dialog open.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: sigBoard(true), card: sigCard(true), cardPatch: () => Promise.reject(Object.assign(new Error('invalid'), { status: 422, fields: { blocked_reason: 'blocked_reason_invalid' } })) });
+    const body = await openCard(ctx);
+    findById(body, 'plc-card-blocked-reason-42').value = 'too long server side';
+    findByText(body, 'Save').fire('click'); await flush();
+    let errText = null;
+    walkAll(body, (n) => { if (!errText && n.className && String(n.className).indexOf('plc-field-error') >= 0) errText = n.textContent; });
+    assert(errText === 'The reason is too long.', 'S5: server blocked_reason_invalid mapped inline, got ' + JSON.stringify(errText));
+  }
+}
+
+/* ================= S6 Saved views (FM-SV-01) ================= */
+async function savedViewsSuite() {
+  boardRole = 'owner';
+  const viewBoard = () => ({
+    board: { id: 5, title: 'B', role: 'owner' },
+    columns: [{ id: 7, title: 'Col', wipCount: 2, wipLimit: null, isDone: false, position: 1024, cards: [
+      { id: 42, columnId: 7, title: 'Card A', revision: 3, position: 1024, assignees: [], labelIds: [1], checklist: { done: 0, total: 0 }, updatedAt: localStamp(3600000) },
+      { id: 43, columnId: 7, title: 'Card B', revision: 1, position: 2048, assignees: [], labelIds: [], checklist: { done: 0, total: 0 }, updatedAt: localStamp(3600000) },
+    ] }],
+    shares: [{ id: 1, ptype: 'user', participantId: 'alice', role: 'editor' }],
+  });
+
+  // Apply: the saved filter drives the same pills and board predicate.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: viewBoard(), savedViews: [{ id: 1, name: 'Bugs', boardId: 5, filter: { v: 1, labels: [1] } }] });
+    await settle();
+    const applyBtn = findByText(ctx.byId['plc-saved-views'], 'Bugs');
+    assert(applyBtn !== null, 'S6: saved view listed');
+    applyBtn.fire('click');
+    await flush();
+    let pressed = null;
+    walkAll(ctx.byId['plc-board-filters'], (n) => { if (n.getAttribute && n.getAttribute('data-filter-kind') === 'label' && n.getAttribute('data-filter-value') === '1') pressed = n.getAttribute('aria-pressed'); });
+    assert(pressed === 'true', 'S6: applying a view presses its pill');
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') === null, 'S6: applying a view filters the board');
+  }
+
+  // Save: the current filter is posted with the v1 shape.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: viewBoard(), savedViews: [] });
+    await settle();
+    findByText(ctx.byId['plc-saved-views'], 'Save view').fire('click');
+    findByAttr(ctx.byId['plc-saved-views'], 'aria-label', 'View name').value = 'Mine';
+    findByText(ctx.byId['plc-saved-views'], 'Save').fire('click');
+    await flush();
+    const post = ctx.apiCalls.filter((c) => c.path === '/saved-views' && c.opts && c.opts.method === 'POST')[0];
+    assert(post !== undefined, 'S6: Save view POSTs');
+    assert(post.opts.json.name === 'Mine' && post.opts.json.boardId === 5 && post.opts.json.filter.v === 1, 'S6: save payload, got ' + JSON.stringify(post && post.opts.json));
+  }
+
+  // Duplicate name maps to the inline message.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: viewBoard(), savedViews: [], savedViewCreate: () => Promise.reject(Object.assign(new Error('dup'), { fields: { name: 'view_name_taken' } })) });
+    await settle();
+    findByText(ctx.byId['plc-saved-views'], 'Save view').fire('click');
+    findByAttr(ctx.byId['plc-saved-views'], 'aria-label', 'View name').value = 'Bugs';
+    findByText(ctx.byId['plc-saved-views'], 'Save').fire('click');
+    await flush();
+    let errText = null;
+    walkAll(ctx.byId['plc-saved-views'], (n) => { if (!errText && n.className && String(n.className).indexOf('plc-field-error') >= 0) errText = n.textContent; });
+    assert(errText === 'A view with this name already exists.', 'S6: duplicate name inline, got ' + JSON.stringify(errText));
+  }
+}
+
+/* ================= S7 Planning views (FM-PV-04 search/sort) ================= */
+async function planningViewsSuite() {
+  boardRole = 'owner';
+  const pvBoard = () => ({
+    board: { id: 5, title: 'B', role: 'owner' },
+    columns: [{ id: 7, title: 'Col', wipCount: 3, wipLimit: null, isDone: false, position: 1024, cards: [
+      { id: 42, columnId: 7, title: 'Zebra', revision: 1, position: 1024, assignees: [], labelIds: [1], checklist: { done: 0, total: 0 }, dueAt: '2026-12-30 00:00:00', updatedAt: localStamp(3600000) },
+      { id: 43, columnId: 7, title: 'Alpha', revision: 1, position: 2048, assignees: [], labelIds: [], checklist: { done: 0, total: 0 }, dueAt: '2026-12-21 00:00:00', updatedAt: localStamp(7200000) },
+      { id: 45, columnId: 7, title: 'Middle', revision: 1, position: 3072, assignees: [], labelIds: [], checklist: { done: 0, total: 0 }, updatedAt: localStamp(1800000) },
+    ] }],
+    shares: [{ id: 1, ptype: 'user', participantId: 'alice', role: 'editor' }],
+  });
+  const cardOrder = (ctx) => { const out = []; walkAll(ctx.byId['plc-board'], (n) => { if (n.tagName === 'ARTICLE' && n.getAttribute && n.getAttribute('data-card-id')) out.push(n.getAttribute('data-card-id')); }); return out; };
+  const open = (opts) => boot([], [], { selected: [], cfg: null }, Object.assign({ board: pvBoard() }, opts || {}));
+
+  // Search matches title and label, writes q, shows the clear control.
+  {
+    const ctx = await open();
+    const input = ctx.byId['plc-board-search'];
+    input.value = 'Alpha'; input.fire('input'); await flush();
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') !== null && findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') === null, 'FM-PV-04: title search filters');
+    assert(ctx.byId['plc-board-search-clear'].hidden === false, 'FM-PV-04: clear control appears with a query');
+    assert(/q=Alpha/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-PV-04: q written to the URL');
+    input.value = 'Bug'; input.fire('input'); await flush();
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') !== null && findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') === null, 'FM-PV-04: label-title search matches');
+    const calls = ctx.apiCalls.length;
+    input.value = 'Bug'; input.fire('input'); await flush();
+    assert(ctx.apiCalls.length === calls, 'FM-PV-04: zero API requests per keystroke');
+  }
+
+  // Sort within the column: due earliest first, undated last.
+  {
+    const ctx = await open();
+    const sel = ctx.byId['plc-board-sort'];
+    sel.value = 'due'; sel.fire('change'); await flush();
+    assert(cardOrder(ctx).join(',') === '43,42,45', 'FM-PV-04: due sort, got ' + cardOrder(ctx).join(','));
+    sel.value = 'title'; sel.fire('change'); await flush();
+    assert(cardOrder(ctx).join(',') === '43,45,42', 'FM-PV-04: title sort, got ' + cardOrder(ctx).join(','));
+    sel.value = 'updated'; sel.fire('change'); await flush();
+    assert(cardOrder(ctx).join(',') === '45,42,43', 'FM-PV-04: updated sort newest first, got ' + cardOrder(ctx).join(','));
+    sel.value = 'position'; sel.fire('change'); await flush();
+    assert(cardOrder(ctx).join(',') === '42,43,45', 'FM-PV-04: manual order restores the server order');
+    assert(!/sort=/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-PV-04: default sort leaves the URL clean');
+  }
+
+  // FM-PV-03: collapse memory from boot, persisted on toggle.
+  {
+    const ctx = await boot([], [], { selected: [], cfg: null }, { board: pvBoard(), boot: { boardPrefs: { 5: { collapsed: [7] } } } });
+    const col = findByAttr(ctx.byId['plc-board'], 'data-column-id', '7');
+    let toggle = null;
+    walkAll(col, (n) => { if (!toggle && n.className && String(n.className).split(/\s+/).includes('plc-column__collapse')) toggle = n; });
+    assert(toggle !== null, 'FM-PV-03: collapse toggle rendered');
+    assert(toggle.getAttribute('aria-expanded') === 'false' && toggle.getAttribute('aria-controls') === 'plc-column-cards-7', 'FM-PV-03: collapsed ARIA state');
+    assert(findById(ctx.byId['plc-board'], 'plc-column-cards-7').hidden === true, 'FM-PV-03: cards region hidden when collapsed');
+    toggle.fire('click'); await flush();
+    assert(findById(ctx.byId['plc-board'], 'plc-column-cards-7').hidden === false, 'FM-PV-03: toggle expands the column');
+    const post = ctx.apiCalls.filter((c) => c.path === '/settings/personal' && c.opts && c.opts.method === 'POST')[0];
+    assert(post !== undefined, 'FM-PV-03: collapse state is persisted');
+    assert(JSON.stringify(post.opts.json.boardPrefs['5'].collapsed) === '[]', 'FM-PV-03: persisted payload, got ' + JSON.stringify(post.opts.json.boardPrefs));
+  }
+
+  // URL round-trip: q and sort restore after a reload; clear resets both.
+  {
+    const ctx = await open({ search: '?q=Alpha&sort=title' });
+    await settle();
+    assert(ctx.byId['plc-board-search'].value === 'Alpha' && ctx.byId['plc-board-sort'].value === 'title', 'FM-PV-04: q/sort restored into the controls');
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '43') !== null && findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') === null, 'FM-PV-04: q applies after reload');
+    ctx.byId['plc-board-search-clear'].fire('click'); await flush();
+    assert(ctx.byId['plc-board-search'].value === '' && ctx.byId['plc-board-sort'].value === 'position', 'FM-PV-04: clear resets search and sort');
+    assert(!/q=|sort=/.test(ctx.historyCalls[ctx.historyCalls.length - 1] || ''), 'FM-PV-04: clear removes q and sort from the URL');
+    assert(findByAttr(ctx.byId['plc-board'], 'data-card-id', '42') !== null, 'FM-PV-04: every card returns after clear');
+  }
 }
 
 function findById(root, id) { let hit = null; walkAll(root, (n) => { if (!hit && n.id === id) hit = n; }); return hit; }
@@ -1055,6 +1515,9 @@ async function calmBoardSuite() {
     await flush();
     assert(countCalls(ctx.apiCalls, '/cards/42/activity') === 1, 'FM-AW-02: expanding makes exactly one GET');
     const histBody = findClass(details, 'plc-card-history__body');
+    const retention = findClass(details, 'plc-card-history__retention');
+    assert(retention !== null && retention.hidden === false && retention.textContent === 'History is kept for 90 days.', 'FM-HX-01: retention hint after a loaded History');
+    assert(histBody.contains(retention) === false, 'FM-HX-01: hint sits outside the live region');
     const text = histBody.textContent;
     assert(text.includes('Moved from Other to Col'), 'FM-AW-02: card_moved resolves column titles, got ' + JSON.stringify(text.slice(0, 300)));
     assert(text.includes('Updated: Due, Title, Weird field'), 'FM-AW-02: card_updated maps fields + humanizes unknown, got ' + JSON.stringify(text.slice(0, 300)));
@@ -1085,11 +1548,13 @@ async function calmBoardSuite() {
     let e = await openCardAndHistory({ activity: [] });
     e.details.open = true; e.details.fire('toggle'); await flush();
     assert(findClass(e.details, 'plc-card-history__body').textContent.includes('No changes yet.'), 'FM-AW-02: empty state');
+    assert(findClass(e.details, 'plc-card-history__retention').hidden === false, 'FM-HX-01: retention hint after an empty History');
     let n = 0;
     e = await openCardAndHistory({ activity: () => { n += 1; return n === 1 ? Promise.reject(new Error('boom')) : Promise.resolve({ activity: [activityFixture[0]] }); } });
     e.details.open = true; e.details.fire('toggle'); await flush();
     const errHost = findClass(e.details, 'plc-card-history__body');
     assert(errHost.textContent.includes('Could not load history.'), 'FM-AW-02: error state');
+    assert(findClass(e.details, 'plc-card-history__retention').hidden === true, 'FM-HX-01: retention hint hidden on error');
     findByText(errHost, 'Try again').fire('click');
     await flush();
     assert(n === 2 && errHost.textContent.includes('Moved from Other to Col'), 'FM-AW-02: Try again refetches and can succeed');
@@ -1099,6 +1564,24 @@ async function calmBoardSuite() {
     e = await openCardAndHistory({ activity: cap });
     e.details.open = true; e.details.fire('toggle'); await flush();
     assert(findClass(e.details, 'plc-card-history__body').textContent.includes('Showing the latest 200 changes.'), 'FM-AW-02: cap hint at 200 entries');
+
+    // FM-IX-01: relative text for recent entries, absolute fallback kept for old ones.
+    const recentActs = [
+      { id: 9, verb: 'card_moved', actorUid: 'bob', actorName: 'Bob', payload: { fromColumnId: 7, toColumnId: 7 }, createdAt: localStamp(5000) },
+      { id: 8, verb: 'card_updated', actorUid: 'bob', actorName: 'Bob', payload: { fields: ['title'] }, createdAt: localStamp(90 * 60000) },
+      { id: 7, verb: 'card_created', actorUid: 'bob', actorName: 'Bob', payload: {}, createdAt: localStamp(8 * 86400000) },
+    ];
+    const rel = await openCardAndHistory({ activity: recentActs });
+    rel.details.open = true; rel.details.fire('toggle'); await flush();
+    const relBody = findClass(rel.details, 'plc-card-history__body');
+    const relText = relBody.textContent;
+    assert(relText.includes('just now'), 'FM-IX-01: <60s reads just now, got ' + JSON.stringify(relText));
+    assert(relText.includes('1 hour ago'), 'FM-IX-01: 90min reads 1 hour ago, got ' + JSON.stringify(relText));
+    assert(!relText.includes('days ago') && relText.includes(localStamp(8 * 86400000)), 'FM-IX-01: 8 days falls back to the absolute stamp, got ' + JSON.stringify(relText));
+    const timeNodes = [];
+    walkAll(relBody, (n) => { if (n.tagName === 'TIME') timeNodes.push(n); });
+    assert(timeNodes.length === 3, 'FM-IX-01: one <time> per entry, got ' + timeNodes.length);
+    assert(timeNodes[0].getAttribute('datetime') === localStamp(5000).replace(' ', 'T') && timeNodes[0].getAttribute('title') === localStamp(5000), 'FM-IX-01: datetime keeps the exact stamp and title the absolute one');
 
     // viewer still gets History (BQ-AW-2 recommendation)
     boardRole = 'viewer';

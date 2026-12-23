@@ -56,6 +56,19 @@ class NotificationService
 		return $this->notify($board, $card, $actorUid, $recipientUid, 'card_mentioned');
 	}
 
+	/**
+	 * S4 (FM-CO-02): fan out one watcher subject to every watcher of a card.
+	 * Each recipient still passes the NN-09 role check, opt-out, digest and
+	 * the per-card/per-subject 1h dedupe; the actor is always excluded.
+	 * @param list<string> $watcherUids
+	 */
+	public function watcherEvent(Board $board, Card $card, string $actorUid, string $subject, array $watcherUids): void
+	{
+		foreach ($watcherUids as $recipientUid) {
+			$this->notify($board, $card, $actorUid, $recipientUid, $subject);
+		}
+	}
+
 	private function notify(Board $board, Card $card, ?string $actorUid, string $recipientUid, string $subject): bool
 	{
 		if ($recipientUid === '' || $recipientUid === $actorUid || $recipientUid === 'guest') {
@@ -66,6 +79,10 @@ class NotificationService
 		}
 		// NN-09 recipient resolution: no effective role ⇒ no notification.
 		if ($this->permissions->effectiveRole($recipientUid, $board) === null) {
+			return false;
+		}
+		if (in_array($subject, ['card_commented', 'card_moved', 'card_updated'], true)
+			&& !$this->withinSubjectDedupe($recipientUid, (int)$card->getId(), $subject)) {
 			return false;
 		}
 		if (!$this->withinDigestBudget($board, $actorUid ?? 'system', $recipientUid)) {
@@ -88,6 +105,22 @@ class NotificationService
 		} catch (\Throwable $e) {
 			$this->logger->warning('PlanCheck notification failed: ' . $e->getMessage(), ['boardId' => (int)$board->getId(), 'cardId' => (int)$card->getId()]);
 			return false;
+		}
+	}
+
+	/** One notification per recipient/card/subject per hour (S4 FM-CO-02). */
+	private function withinSubjectDedupe(string $recipientUid, int $cardId, string $subject): bool
+	{
+		try {
+			$cache = $this->cacheFactory->createDistributed('plancheck_notif');
+			$key = 'plc_notif_' . $recipientUid . '_' . $cardId . '_' . $subject;
+			if ($cache->get($key) !== null) {
+				return false;
+			}
+			$cache->set($key, 1, 3600);
+			return true;
+		} catch (\Throwable) {
+			return true;
 		}
 	}
 

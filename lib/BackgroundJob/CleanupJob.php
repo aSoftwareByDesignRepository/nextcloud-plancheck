@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 namespace OCA\PlanCheck\BackgroundJob;
-use OCA\PlanCheck\Db\ActivityMapper; use OCA\PlanCheck\Db\AttachmentMapper; use OCA\PlanCheck\Db\GuestTokenMapper; use OCA\PlanCheck\Db\MobileIdemMapper; use OCA\PlanCheck\Service\ActivityService; use OCA\PlanCheck\Service\AttachmentService; use OCP\AppFramework\Utility\ITimeFactory; use OCP\BackgroundJob\TimedJob; use OCP\IDBConnection; use Psr\Log\LoggerInterface;
+use OCA\PlanCheck\Db\ActivityMapper; use OCA\PlanCheck\Db\AttachmentMapper; use OCA\PlanCheck\Db\CardDepMapper; use OCA\PlanCheck\Db\CardWatcherMapper; use OCA\PlanCheck\Db\GuestTokenMapper; use OCA\PlanCheck\Db\MobileIdemMapper; use OCA\PlanCheck\Service\ActivityService; use OCA\PlanCheck\Service\AttachmentService; use OCP\AppFramework\Utility\ITimeFactory; use OCP\BackgroundJob\TimedJob; use OCP\IDBConnection; use OCP\IUserManager; use Psr\Log\LoggerInterface;
 /** Retention (§23): activity 90d rolling except chained rows; hard-purge soft-deleted cards/boards/comments/attachments after 30d. Attachment blobs are deleted from the uploader's Files FIRST (AttachmentService::resolveFile()->delete()), then rows are purged — purging metadata alone would leak content forever. */
 class CleanupJob extends TimedJob {
- public function __construct(ITimeFactory $time, private readonly ActivityService $activity, private readonly ActivityMapper $activityMapper, private readonly MobileIdemMapper $mobileIdem, private readonly GuestTokenMapper $guestTokens, private readonly IDBConnection $db, private readonly AttachmentMapper $attachments, private readonly AttachmentService $attachSvc, private readonly LoggerInterface $logger) { parent::__construct($time); $this->setInterval(24*3600); }
+ public function __construct(ITimeFactory $time, private readonly ActivityService $activity, private readonly ActivityMapper $activityMapper, private readonly MobileIdemMapper $mobileIdem, private readonly GuestTokenMapper $guestTokens, private readonly IDBConnection $db, private readonly AttachmentMapper $attachments, private readonly AttachmentService $attachSvc, private readonly CardWatcherMapper $cardWatchers, private readonly CardDepMapper $cardDeps, private readonly IUserManager $users, private readonly LoggerInterface $logger) { parent::__construct($time); $this->setInterval(24*3600); }
  protected function run($argument): void {
    $retention=gmdate('Y-m-d H:i:s',time()-90*86400);
    $this->activity->purgeOlderThan($retention);
@@ -48,5 +48,19 @@ class CleanupJob extends TimedJob {
        // best-effort: one failed table must not abort the others; next run retries.
      }
    }
+   /* S4 (FM-CO-06): watcher rows are personal state with no retention of
+      their own. Bounded sweep after the card purge: rows for a deleted card
+      or a deleted user would otherwise grow forever. */
+   try{ $this->cardWatchers->deleteOrphanedCards(); }
+   catch(\Throwable $e){ $this->logger->warning('PlanCheck cleanup: orphan watcher purge failed',['exception'=>$e]); }
+   /* S8 (FM-DP-04): dependency rows whose cards were purged, bounded. */
+   try{ $this->cardDeps->deleteOrphanedCards(); }
+   catch(\Throwable $e){ $this->logger->warning('PlanCheck cleanup: orphan dependency purge failed',['exception'=>$e]); }
+   try{
+     foreach($this->cardWatchers->distinctUids() as $watcherUid){
+       if($this->users->get($watcherUid)===null) $this->cardWatchers->deleteByUid($watcherUid);
+     }
+   }
+   catch(\Throwable $e){ $this->logger->warning('PlanCheck cleanup: user watcher purge failed',['exception'=>$e]); }
  }
 }

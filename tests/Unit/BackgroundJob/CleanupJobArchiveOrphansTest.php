@@ -6,6 +6,7 @@ namespace OCA\PlanCheck\Tests\Unit\BackgroundJob;
 
 use OCA\PlanCheck\BackgroundJob\CleanupJob;
 use OCA\PlanCheck\Db\ActivityMapper;
+use OCA\PlanCheck\Db\CardWatcherMapper;
 use OCA\PlanCheck\Db\Attachment;
 use OCA\PlanCheck\Db\AttachmentMapper;
 use OCA\PlanCheck\Db\GuestTokenMapper; use OCA\PlanCheck\Db\MobileIdemMapper;
@@ -16,6 +17,7 @@ use OCP\DB\QueryBuilder\IExpressionBuilder;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\File;
 use OCP\IDBConnection;
+use OCP\IUserManager;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -52,7 +54,7 @@ final class CleanupJobArchiveOrphansTest extends TestCase
 	private function runJob(AttachmentMapper $attachments, AttachmentService $attachSvc): void
 	{
 		$activity = $this->createMock(ActivityService::class);
-		$job = new CleanupJob($this->time(), $activity, $this->createMock(ActivityMapper::class), $this->createMock(MobileIdemMapper::class), $this->createMock(GuestTokenMapper::class), $this->db(), $attachments, $attachSvc, $this->createMock(\Psr\Log\LoggerInterface::class));
+		$job = new CleanupJob($this->time(), $activity, $this->createMock(ActivityMapper::class), $this->createMock(MobileIdemMapper::class), $this->createMock(GuestTokenMapper::class), $this->db(), $attachments, $attachSvc, $this->createMock(CardWatcherMapper::class), $this->createMock(\OCA\PlanCheck\Db\CardDepMapper::class), $this->createMock(IUserManager::class), $this->createMock(\Psr\Log\LoggerInterface::class));
 		$m = new \ReflectionMethod(CleanupJob::class, 'run');
 		$m->setAccessible(true);
 		$m->invoke($job, null);
@@ -102,7 +104,7 @@ final class CleanupJobArchiveOrphansTest extends TestCase
 		$guest = $this->createMock(GuestTokenMapper::class);
 		$guest->expects($this->once())->method('deleteDeadBefore');
 
-		$job = new CleanupJob($this->time(), $activity, $this->createMock(ActivityMapper::class), $mobile, $guest, $this->db(), $attachments, $this->createMock(AttachmentService::class), $this->createMock(\Psr\Log\LoggerInterface::class));
+		$job = new CleanupJob($this->time(), $activity, $this->createMock(ActivityMapper::class), $mobile, $guest, $this->db(), $attachments, $this->createMock(AttachmentService::class), $this->createMock(CardWatcherMapper::class), $this->createMock(\OCA\PlanCheck\Db\CardDepMapper::class), $this->createMock(IUserManager::class), $this->createMock(\Psr\Log\LoggerInterface::class));
 		$m = new \ReflectionMethod(CleanupJob::class, 'run');
 		$m->setAccessible(true);
 		$m->invoke($job, null);

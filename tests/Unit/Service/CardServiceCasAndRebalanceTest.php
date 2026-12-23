@@ -56,11 +56,14 @@ final class CardServiceCasAndRebalanceTest extends TestCase {
 			$activity,
 			$this->createMock(TimeBookingMapper::class),
 			$this->createMock(AttachmentMapper::class),
+			$this->createMock(\OCA\PlanCheck\Db\PlcCommentMapper::class),
 			$this->createMock(NotificationService::class),
+			$this->createMock(\OCA\PlanCheck\Service\WatcherService::class),
 			$this->createMock(IUserManager::class),
 			$time,
 			$this->createMock(ILockingProvider::class),
 			$db,
+			$this->createMock(\OCA\PlanCheck\Db\CardDepMapper::class),
 		);
 		return [$svc, $mapper, $db, $cols];
 	}

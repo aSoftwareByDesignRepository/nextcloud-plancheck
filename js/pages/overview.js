@@ -6,7 +6,7 @@
 
 	var params = new URLSearchParams(location.search);
 	var view = params.get('view') || 'my';
-	if (['my', 'person', 'boards'].indexOf(view) < 0) view = 'my';
+	if (['my', 'person', 'boards', 'progress', 'what-changed'].indexOf(view) < 0) view = 'my';
 	var personUid = params.get('personUid') || '';
 	var windowDays = parseInt(params.get('windowDays') || '14', 10);
 	if ([7, 14, 30].indexOf(windowDays) < 0) windowDays = 14;
@@ -15,6 +15,9 @@
 	var mode = params.get('mode') === 'horizon' ? 'horizon' : 'list';
 	var current = null;
 	var inflight = null;
+	/* S6 (FM-SV-02): applied saved view - due buckets map to signals, every
+	   unmappable category is named in the status line, never silently dropped. */
+	var appliedViewSignals = null, appliedViewName = '', appliedViewUnavailable = [], overviewViews = null;
 
 	var SIGNAL_LABELS = {
 		overdue: ['danger', 'Overdue'],
@@ -115,10 +118,66 @@
 	}
 
 	function groupVisible(key) {
-		if (filter === 'overdue') return key === 'overdue';
-		if (filter === 'due7') return key === 'due_today' || key === 'due_soon';
-		if (filter === 'nodate') return key === 'no_date';
+		if (filter === 'overdue' && key !== 'overdue') return false;
+		if (filter === 'due7' && key !== 'due_today' && key !== 'due_soon') return false;
+		if (filter === 'nodate' && key !== 'no_date') return false;
+		if (appliedViewSignals !== null && appliedViewSignals.indexOf(key) < 0) return false;
 		return true;
+	}
+	function uniqueList(a) { return a.filter(function (v, i) { return a.indexOf(v) === i; }); }
+	function dueToSignals(due) {
+		var out = [];
+		(due || []).forEach(function (b) {
+			if (b === 'overdue') out.push('overdue');
+			else if (b === 'today') out.push('due_today');
+			else if (b === 'week') { out.push('due_soon'); out.push('due_today'); }
+			else if (b === 'none') out.push('no_date');
+		});
+		return uniqueList(out);
+	}
+	function applyOverviewView(v) {
+		var f = (v && v.filter) || {};
+		var signals = dueToSignals(f.due);
+		appliedViewSignals = signals.length ? signals : null;
+		appliedViewName = v && v.name ? v.name : '';
+		appliedViewUnavailable = [];
+		(f.quick || []).forEach(function (q) {
+			if (q === 'mine') return; // the my-tasks scope already satisfies it
+			appliedViewUnavailable.push(q === 'recent' ? t('Recently updated') : q === 'blocked' ? t('Blocked') : String(q));
+		});
+		if (f.q) appliedViewUnavailable.push(t('Search'));
+		if ((f.labels || []).length) appliedViewUnavailable.push(t('Labels'));
+		if ((f.assignees || []).length) appliedViewUnavailable.push(t('Assignees'));
+		renderOverviewViews();
+		if (current) renderGroups(current);
+	}
+	function renderOverviewViews() {
+		var host = $('plc-overview-views');
+		if (!host) return;
+		host.innerHTML = '';
+		if (overviewViews === null) { host.appendChild(el('p', { class: 'plc-hint', text: t('Loading…') })); return; }
+		var det = el('details', { class: 'plc-details' });
+		det.appendChild(el('summary', { class: 'plc-card-detail__disclosure-summary', text: t('Views') }));
+		var body = el('div', { class: 'plc-card-detail__disclosure-body' });
+		var globals = overviewViews.filter(function (v) { return v.boardId === null || v.boardId === undefined; });
+		if (!globals.length) body.appendChild(el('p', { class: 'plc-hint', text: t('No saved views yet.') }));
+		globals.forEach(function (v) {
+			var btn = el('button', { type: 'button', class: 'plc-btn plc-btn--tertiary' + (appliedViewName === v.name ? ' plc-saved-views__active' : ''), text: v.name, 'aria-pressed': String(appliedViewName === v.name) });
+			btn.addEventListener('click', function () { applyOverviewView(v); });
+			body.appendChild(el('div', { class: 'plc-saved-views__row' }, [btn]));
+		});
+		det.appendChild(body);
+		host.appendChild(det);
+		if (appliedViewName) {
+			var line = t('View: %s', [appliedViewName]);
+			if (appliedViewUnavailable.length) line += ' · ' + t('Not available here: %s', [appliedViewUnavailable.join(', ')]);
+			host.appendChild(el('p', { class: 'plc-hint', text: line }));
+		}
+	}
+	function loadOverviewViews() {
+		if (!$('plc-overview-views')) return;
+		renderOverviewViews();
+		PLC.api('/saved-views').then(function (d) { overviewViews = Array.isArray(d.views) ? d.views : []; renderOverviewViews(); }).catch(function () { overviewViews = []; renderOverviewViews(); });
 	}
 	function renderGroups(data) {
 		var host = $('plc-overview-groups');
@@ -181,6 +240,55 @@
 		host.appendChild(tile(t('Overdue'), totals.overdue || 0, '#plc-overview-group-overdue', 'danger'));
 		host.appendChild(tile(t('Due 7 days'), totals.dueSoon || 0, '#plc-overview-group-due_today', 'warning'));
 		host.appendChild(tile(t('No date'), totals.noDate || 0, '#plc-overview-group-no_date', ''));
+	}
+	/* S5 (FM-SG-02): blocked signal fed by the same role-scoped overview payload. */
+	function renderBlocked(data) {
+		var section = $('plc-overview-blocked-section');
+		if (!section) return;
+		var list = $('plc-overview-blocked');
+		var items = Array.isArray(data.blockedCards) ? data.blockedCards : [];
+		list.innerHTML = '';
+		items.forEach(function (c) {
+			var href = PLC.appBase() + '/boards/' + c.boardId + '#card-' + c.cardId;
+			var meta = (c.boardTitle || '') + (c.blockedReason ? ' · ' + c.blockedReason : '');
+			list.appendChild(el('li', { class: 'plc-attention-item' }, [
+				el('a', { class: 'plc-attention-link', href: href, text: c.title || '' }),
+				el('span', { class: 'plc-attention-due', text: meta })
+			]));
+		});
+		var count = $('plc-overview-blocked-count');
+		if (count) count.textContent = String(data.blockedCount || 0);
+		var empty = $('plc-overview-blocked-empty');
+		if (empty) empty.hidden = items.length > 0;
+		section.hidden = false;
+	}
+	/* S6 (FM-SV-03): manager progress table (boards where I am owner/manager). */
+	function renderProgress(data) {
+		var section = $('plc-overview-progress-section');
+		if (!section) return;
+		var body = $('plc-overview-progress-body');
+		var rows = Array.isArray(data.progress) ? data.progress : [];
+		body.innerHTML = '';
+		rows.forEach(function (r) {
+			var board = el('a', { class: 'plc-attention-link', href: boardUrl(r.boardId), text: r.title || '' });
+			var bar = el('div', { class: 'plc-card-detail__progress', role: 'progressbar', 'aria-label': t('Progress'), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(r.donePercent || 0) }, [
+				el('div', { class: 'plc-card-detail__progress-fill' })
+			]);
+			bar.children[0].style.width = (r.donePercent || 0) + '%';
+			body.appendChild(el('tr', {}, [
+				el('td', {}, [board]),
+				el('td', { text: r.done + '/' + r.cards }),
+				el('td', {}, [bar, el('span', { class: 'plc-hint', text: ' ' + (r.donePercent || 0) + '%' })]),
+				el('td', { text: String(r.overdue || 0) }),
+				el('td', { text: String(r.blocked || 0) }),
+				el('td', { text: String(r.wipBreaches || 0) })
+			]));
+		});
+		var count = $('plc-overview-progress-count');
+		if (count) count.textContent = String(rows.length);
+		var empty = $('plc-overview-progress-empty');
+		if (empty) empty.hidden = rows.length > 0;
+		section.hidden = false;
 	}
 	function minutesText(p) {
 		if (p.estMinutesSum === undefined) return '';
@@ -314,11 +422,17 @@
 			return;
 		}
 		zero.hidden = true; empty.hidden = true; main.hidden = false;
-		['my', 'person', 'boards'].forEach(function (v) {
+		['my', 'person', 'boards', 'progress', 'what-changed'].forEach(function (v) {
 			var link = $('plc-lens-' + v);
 			if (link && v === view) link.setAttribute('aria-current', 'page'); else if (link) link.removeAttribute('aria-current');
 		});
+		var isProgress = view === 'progress';
+		var progressSection = $('plc-overview-progress-section');
+		if (progressSection) progressSection.hidden = !isProgress;
+		if (isProgress) { renderProgress(data); var groupsHost = $('plc-overview-groups'); if (groupsHost) groupsHost.hidden = true; var horizonHost = $('plc-overview-horizon'); if (horizonHost) horizonHost.hidden = true; return; }
+		var groupsHost2 = $('plc-overview-groups'); if (groupsHost2) groupsHost2.hidden = false;
 		renderStats(data);
+		renderBlocked(data);
 		renderPersonHead(data);
 		var isPeopleList = view === 'person' && !personUid;
 		var isBoards = view === 'boards';
@@ -339,8 +453,50 @@
 		var upd = $('plc-overview-updated');
 		if (upd && data.generatedAt) upd.textContent = t('Updated') + ' ' + PLC.fmtDateTime(data.generatedAt);
 	}
+	/* S7 (FM-PV-02): the what-changed lens is its own keyset feed. */
+	var wcCursor = null, wcEntries = [], wcLoading = false;
+	function loadWhatChanged(more) {
+		if (wcLoading) return;
+		wcLoading = true;
+		var loading = $('plc-overview-loading'); if (loading && !more) loading.hidden = false;
+		var err = $('plc-overview-what-changed-error'); if (err) { err.hidden = true; }
+		var moreBtn = $('plc-overview-what-changed-more'); if (moreBtn) moreBtn.disabled = true;
+		var params = new URLSearchParams(); params.set('limit', '25');
+		if (more && wcCursor !== null) params.set('before', String(wcCursor));
+		PLC.api('/what-changed?' + params.toString()).then(function (d) {
+			var entries = Array.isArray(d.entries) ? d.entries : [];
+			wcEntries = more ? wcEntries.concat(entries) : entries;
+			wcCursor = (d.nextCursor === null || d.nextCursor === undefined) ? null : d.nextCursor;
+			if (loading) loading.hidden = true;
+			var main = $('plc-overview-main'); if (main) main.hidden = false;
+			var sec = $('plc-overview-what-changed-section'); if (sec) sec.hidden = false;
+			var groups = $('plc-overview-groups'); if (groups) groups.hidden = true;
+			renderWhatChanged();
+			if (moreBtn) { moreBtn.hidden = wcCursor === null; moreBtn.disabled = false; }
+		}).catch(function () {
+			if (err) { err.textContent = t('Could not load changes.'); err.hidden = false; }
+			if (moreBtn) moreBtn.disabled = false;
+		}).then(function () { wcLoading = false; });
+	}
+	function renderWhatChanged() {
+		var host = $('plc-overview-what-changed'); if (!host) return;
+		host.innerHTML = '';
+		var count = $('plc-overview-what-changed-count'); if (count) count.textContent = String(wcEntries.length);
+		var empty = $('plc-overview-what-changed-empty'); if (empty) empty.hidden = wcEntries.length > 0;
+		var lastDay = null;
+		wcEntries.forEach(function (e) {
+			var day = String(e.createdAt || '').slice(0, 10);
+			if (day !== lastDay) { lastDay = day; host.appendChild(el('h4', { class: 'plc-list-head__title', text: PLC.fmtDate(day) })); }
+			var href = PLC.appBase() + '/boards/' + e.boardId + (e.cardId ? '#card-' + e.cardId : '');
+			host.appendChild(el('div', { class: 'plc-attention-item' }, [
+				el('a', { class: 'plc-attention-link', href: href, text: e.cardTitle || e.boardTitle || '' }),
+				el('span', { class: 'plc-attention-due', text: e.actorName + ' · ' + e.boardTitle + ' · ' + String(e.createdAt || '').slice(11, 16) })
+			]));
+		});
+	}
 	function load() {
 		var loading = $('plc-overview-loading'); if (loading) loading.hidden = false;
+		if (view === 'what-changed') { loadWhatChanged(false); return; }
 		inflight = PLC.api('/overview?' + qs()).then(function (data) {
 			renderPills();
 			render(data);
@@ -361,5 +517,8 @@
 			});
 		});
 	}
+	loadOverviewViews();
+	var wcMore = $('plc-overview-what-changed-more');
+	if (wcMore) wcMore.addEventListener('click', function () { loadWhatChanged(true); });
 	load();
 })();

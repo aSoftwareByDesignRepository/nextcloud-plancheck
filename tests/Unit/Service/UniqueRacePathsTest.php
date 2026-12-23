@@ -9,18 +9,27 @@ use OCA\PlanCheck\Db\BoardMapper;
 use OCA\PlanCheck\Db\BoardShare;
 use OCA\PlanCheck\Db\BoardShareMapper;
 use OCA\PlanCheck\Db\Card;
+use OCA\PlanCheck\Db\CardDep;
+use OCA\PlanCheck\Db\CardDepMapper;
 use OCA\PlanCheck\Db\CardMapper;
+use OCA\PlanCheck\Db\CardWatcherMapper;
 use OCA\PlanCheck\Db\ColumnEntityMapper;
 use OCA\PlanCheck\Db\GuestToken;
 use OCA\PlanCheck\Db\GuestTokenMapper;
 use OCA\PlanCheck\Db\Link;
 use OCA\PlanCheck\Db\LinkMapper;
+use OCA\PlanCheck\Db\SavedView;
+use OCA\PlanCheck\Db\SavedViewMapper;
 use OCA\PlanCheck\Service\ActivityService;
 use OCA\PlanCheck\Service\BoardService;
+use OCA\PlanCheck\Service\DependencyService;
 use OCA\PlanCheck\Service\GuestTokenService;
 use OCA\PlanCheck\Service\LicenseService;
 use OCA\PlanCheck\Service\LinkService;
 use OCA\PlanCheck\Service\PermissionService;
+use OCA\PlanCheck\Service\SavedViewService;
+use OCA\PlanCheck\Service\WatcherService;
+use OCA\PlanCheck\Exception\ValidationException;
 use OCA\PlanCheck\Support\DbError;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\DB\Exception as DbException;
@@ -164,5 +173,93 @@ final class UniqueRacePathsTest extends TestCase
 		$share = $service->share($board, 'alice', 'owner', 'user', 'bob', 'editor');
 		self::assertSame('editor', $share->getRole());
 		self::assertSame(30, (int)$share->getId());
+	}
+
+	public function testSavedViewInsertRaceKeepsTheFriendlyNameError(): void
+	{
+		$mapper = $this->createMock(SavedViewMapper::class);
+		$mapper->method('findByName')->willReturn(null);
+		$mapper->method('insert')->willThrowException($this->uniqueViolation());
+		$perms = $this->createMock(PermissionService::class);
+		$service = new SavedViewService($mapper, $perms);
+		try {
+			$service->create('alice', 'Bugs', null, []);
+			self::fail('expected ValidationException');
+		} catch (ValidationException $e) {
+			self::assertSame(['name' => 'view_name_taken'], $e->getErrors());
+		}
+	}
+
+	public function testSavedViewRenameRaceKeepsTheFriendlyNameError(): void
+	{
+		$view = new SavedView();
+		$view->setId(3);
+		$view->setUid('alice');
+		$view->setName('Old');
+		$mapper = $this->createMock(SavedViewMapper::class);
+		$mapper->method('findOwned')->willReturn($view);
+		$mapper->method('findByName')->willReturn(null);
+		$mapper->method('update')->willThrowException($this->uniqueViolation());
+		$service = new SavedViewService($mapper, $this->createMock(PermissionService::class));
+		try {
+			$service->update('alice', 3, ['name' => 'New']);
+			self::fail('expected ValidationException');
+		} catch (ValidationException $e) {
+			self::assertSame(['name' => 'view_name_taken'], $e->getErrors());
+		}
+	}
+
+	public function testWatcherInsertRaceIsIdempotentButOtherErrorsSurface(): void
+	{
+		$card = new Card();
+		$card->setId(7);
+		$watchers = $this->createMock(CardWatcherMapper::class);
+		$watchers->method('isWatching')->willReturn(false);
+		$watchers->method('countByCard')->willReturn(2);
+		$watchers->method('insert')->willThrowException($this->uniqueViolation());
+		$out = (new WatcherService($watchers))->watch($card, 'alice');
+		self::assertSame(['watching' => true, 'watcherCount' => 2], $out);
+
+		$broken = $this->createMock(CardWatcherMapper::class);
+		$broken->method('isWatching')->willReturn(false);
+		$broken->method('insert')->willThrowException(new \RuntimeException('disk gone'));
+		$this->expectException(\RuntimeException::class);
+		(new WatcherService($broken))->watch($card, 'alice');
+	}
+
+	public function testDependencyInsertRaceConvergesOnlyOnUniqueViolation(): void
+	{
+		$existing = new CardDep();
+		$existing->setId(11);
+		$deps = $this->createMock(CardDepMapper::class);
+		$reads = 0;
+		$deps->method('findPair')->willReturnCallback(function () use (&$reads, $existing) {
+			return $reads++ === 0 ? null : $existing;
+		});
+		$deps->method('adjacencyByBoard')->willReturn([]);
+		$deps->method('insert')->willThrowException($this->uniqueViolation());
+		$cards = $this->createMock(CardMapper::class);
+		$cards->method('findActive')->willReturnCallback(function (int $id): Card {
+			$c = new Card();
+			$c->setId($id);
+			$c->setBoardId(5);
+			return $c;
+		});
+		$perms = $this->createMock(PermissionService::class);
+		$board = new Board();
+		$board->setId(5);
+		$perms->method('boardOrUniform404')->willReturn($board);
+		$activity = $this->createMock(ActivityService::class);
+		$activity->expects(self::never())->method('record');
+		$service = new DependencyService($deps, $cards, $perms, $activity, $this->fixedTime());
+		self::assertSame(11, (int)$service->add(5, 1, 'alice', 2, null)->getId());
+
+		$brokenDeps = $this->createMock(CardDepMapper::class);
+		$brokenDeps->method('findPair')->willReturn(null);
+		$brokenDeps->method('adjacencyByBoard')->willReturn([]);
+		$brokenDeps->method('insert')->willThrowException(new \RuntimeException('disk gone'));
+		$broken = new DependencyService($brokenDeps, $cards, $perms, $activity, $this->fixedTime());
+		$this->expectException(\RuntimeException::class);
+		$broken->add(5, 1, 'alice', 2, null);
 	}
 }

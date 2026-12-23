@@ -30,7 +30,7 @@ final class PlanCheckSchema
 		'plc_card_assignees', 'plc_labels', 'plc_card_labels', 'plc_checkitems',
 		'plc_comments', 'plc_attachments', 'plc_links', 'plc_activity',
 		'plc_chain', 'plc_guest_tokens', 'plc_mobile_idem',
-		'plc_time_bookings', 'plc_imports',
+		'plc_time_bookings', 'plc_imports', 'plc_card_watchers', 'plc_saved_views', 'plc_templates', 'plc_card_deps',
 	];
 
 	public static function apply(ISchemaWrapper $schema): bool
@@ -117,7 +117,33 @@ final class PlanCheckSchema
 			$t->addIndex(['board_id', 'column_id', 'position'], 'plc_cards_board');
 			$t->addIndex(['column_id', 'position'], 'plc_cards_col');
 			$t->addIndex(['due_at'], 'plc_cards_due');
+			$t->addColumn('blocked', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
+			$t->addColumn('blocked_reason', Types::STRING, ['notnull' => false, 'length' => 190]);
+			$t->addColumn('blocked_at', Types::DATETIME, ['notnull' => false]);
+			$t->addIndex(['blocked'], 'plc_cards_blocked');
+			/* S8 (FM-DP-03): recurrence rule (RRULE subset), series anchor and
+			   occurrence index. The unique index is the idempotency guarantee:
+			   a retried completion can never mint a duplicate next card. */
+			$t->addColumn('recurrence', Types::STRING, ['notnull' => false, 'length' => 255]);
+			$t->addColumn('recurrence_source_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$t->addColumn('recurrence_index', Types::INTEGER, ['notnull' => true, 'default' => 0]);
+			$t->addUniqueIndex(['recurrence_source_id', 'recurrence_index'], 'plc_cards_recurrence_uniq');
 			$changed = true;
+		}
+
+		/* S5/S8 (FM-SG-01, FM-DP-03): additive card columns for existing
+		   installs. Same hasColumn guards as the table creates, so fresh and
+		   upgraded databases converge. */
+		if ($schema->hasTable('plc_cards')) {
+			$t = $schema->getTable('plc_cards');
+			if (!$t->hasColumn('blocked')) { $t->addColumn('blocked', Types::SMALLINT, ['notnull' => true, 'default' => 0]); $changed = true; }
+			if (!$t->hasColumn('blocked_reason')) { $t->addColumn('blocked_reason', Types::STRING, ['notnull' => false, 'length' => 190]); $changed = true; }
+			if (!$t->hasColumn('blocked_at')) { $t->addColumn('blocked_at', Types::DATETIME, ['notnull' => false]); $changed = true; }
+			if (!$t->hasIndex('plc_cards_blocked')) { $t->addIndex(['blocked'], 'plc_cards_blocked'); $changed = true; }
+			if (!$t->hasColumn('recurrence')) { $t->addColumn('recurrence', Types::STRING, ['notnull' => false, 'length' => 255]); $changed = true; }
+			if (!$t->hasColumn('recurrence_source_id')) { $t->addColumn('recurrence_source_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]); $changed = true; }
+			if (!$t->hasColumn('recurrence_index')) { $t->addColumn('recurrence_index', Types::INTEGER, ['notnull' => true, 'default' => 0]); $changed = true; }
+			if (!$t->hasIndex('plc_cards_recurrence_uniq')) { $t->addUniqueIndex(['recurrence_source_id', 'recurrence_index'], 'plc_cards_recurrence_uniq'); $changed = true; }
 		}
 
 		if (!$schema->hasTable('plc_card_assignees')) {
@@ -292,8 +318,65 @@ final class PlanCheckSchema
 			$changed = true;
 		}
 
-		if (!$schema->hasTable('plc_imports')) {
-			$t = $schema->createTable('plc_imports');
+		if (!$schema->hasTable('plc_card_watchers')) {
+			$t = $schema->createTable('plc_card_watchers');
+			$id($t);
+			$int($t, 'card_id', true, 0, true);
+			$str($t, 'uid', 64);
+			$dt($t, 'created_at');
+			$t->setPrimaryKey(['id'], 'plc_watchers_pk');
+			$t->addUniqueIndex(['card_id', 'uid'], 'plc_watchers_uniq');
+			$t->addIndex(['uid'], 'plc_watchers_uid');
+			$t->addIndex(['card_id'], 'plc_watchers_card');
+			$changed = true;
+		}
+
+		if (!$schema->hasTable('plc_templates')) {
+			$t = $schema->createTable('plc_templates');
+			$id($t);
+			$str($t, 'uid', 64);
+			$str($t, 'kind', 8);
+			$str($t, 'name', 100);
+			$t->addColumn('payload_json', Types::TEXT, ['notnull' => true]);
+			$dt($t, 'created_at');
+			$dt($t, 'updated_at');
+			$t->setPrimaryKey(['id'], 'plc_templates_pk');
+			$t->addUniqueIndex(['uid', 'name'], 'plc_templates_name');
+			$t->addIndex(['uid', 'kind'], 'plc_templates_owner');
+			$changed = true;
+		}
+
+		if (!$schema->hasTable('plc_saved_views')) {
+			$t = $schema->createTable('plc_saved_views');
+			$id($t);
+			$str($t, 'uid', 64);
+			$t->addColumn('board_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
+			$str($t, 'name', 100);
+			$t->addColumn('filter_json', Types::TEXT, ['notnull' => true]);
+			$dt($t, 'created_at');
+			$dt($t, 'updated_at');
+			$t->setPrimaryKey(['id'], 'plc_views_pk');
+			$t->addUniqueIndex(['uid', 'name'], 'plc_views_name_uniq');
+			$t->addIndex(['uid', 'board_id'], 'plc_views_owner');
+			$changed = true;
+		}
+
+		if (!$schema->hasTable('plc_card_deps')) {
+			$t = $schema->createTable('plc_card_deps');
+			$id($t);
+			$int($t, 'board_id', true, 0, true);
+			$int($t, 'from_card_id', true, 0, true);
+			$int($t, 'to_card_id', true, 0, true);
+			$str($t, 'kind', 16, true, 'blocks');
+			$dt($t, 'created_at');
+			$t->setPrimaryKey(['id'], 'plc_deps_pk');
+			$t->addUniqueIndex(['from_card_id', 'to_card_id'], 'plc_deps_uniq');
+			$t->addIndex(['board_id'], 'plc_deps_board');
+			$t->addIndex(['to_card_id'], 'plc_deps_to');
+			$changed = true;
+		}
+
+		if (!$schema->hasTable('plc_imports')) {			$t = $schema->createTable('plc_imports');
 			$id($t);
 			$str($t, 'file_hash', 64);
 			$t->addColumn('board_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);

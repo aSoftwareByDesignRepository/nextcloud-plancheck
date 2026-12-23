@@ -22,6 +22,18 @@ class ColumnEntityMapper extends QBMapper {
 	}
 
 	/** Overview batch read (FM-OV-01): columns for many boards, one query. @param list<int> $boardIds @return list<ColumnEntity> */
+	/** S8 (FM-DP-01): column count of one board (version aggregate). */
+	public function countByBoard(int $boardId): int {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select($qb->func()->count('id'))->from($this->getTableName())
+			->where($qb->expr()->eq('board_id', $qb->createNamedParameter($boardId, \OCP\DB\QueryBuilder\IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->isNull('deleted_at'));
+		$res = $qb->executeQuery();
+		$count = (int)$res->fetchOne();
+		$res->closeCursor();
+		return $count;
+	}
+
 	public function findByBoards(array $boardIds): array {
 		if ($boardIds === []) return [];
 		$qb = $this->db->getQueryBuilder();
