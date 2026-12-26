@@ -282,9 +282,11 @@ if(impForm){
       count('grantedShares',t('People given view access'));
       count('skipped',t('Skipped entries'));
       count('failed',t('Failed entries'));
+      count('skippedReferences',t('Attachments not imported'));
       lines.forEach(function(line){ host.appendChild(el('p',{class:'plc-hint',text:line})); });
       (report.unresolvedAssignees||[]).forEach(function(u){ host.appendChild(el('p',{class:'plc-hint',text:t('Could not resolve')+': '+String(u)})); });
       (report.grantedShares||[]).forEach(function(g){ host.appendChild(el('p',{class:'plc-hint',text:t('Given view access')+': '+String(g)})); });
+      (report.skippedReferences||[]).forEach(function(a){ host.appendChild(el('p',{class:'plc-hint',text:t('Attachment not imported')+': '+String(a)})); });
       PLC.toast(t('Import complete'));
     }).catch(function(e){
       var msg=(e&&e.fields&&e.fields.file)?t('That file isn’t a Deck export. Choose the JSON file you exported from Deck, then try again.'):((e&&e.message)||t('Import failed — please try again.'));

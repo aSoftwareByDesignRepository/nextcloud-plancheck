@@ -877,6 +877,8 @@ OC.L10N.register(
 	"Your own PlanCheck preferences." : "Your own PlanCheck preferences.",
 	"Your PLC2 license key for guest portal, evidence chain and companion features." : "Your PLC2 license key for guest portal, evidence chain and companion features.",
 	"…and %s more" : "…and %s more",
-	"…and %s more — open the board to see all" : "…and %s more — open the board to see all"
+	"…and %s more — open the board to see all" : "…and %s more — open the board to see all",
+	"Attachments not imported" : "Attachments not imported",
+	"Attachment not imported" : "Attachment not imported"
 	}
 );
