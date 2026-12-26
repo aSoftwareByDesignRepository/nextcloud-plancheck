@@ -45,6 +45,9 @@ final class SchemaTableCatalog
 
 	/** @var list<string> tables dropped intentionally by later migrations */
 	public const DROPPED_LEGACY_TABLES = [
-
+		'plc_card_deps',
+		'plc_card_watchers',
+		'plc_saved_views',
+		'plc_templates',
 	];
 }

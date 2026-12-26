@@ -8,6 +8,7 @@ use OCA\PlanCheck\Repair\EnsureSchema;
 use OCA\PlanCheck\Repair\UninstallAgentTables;
 use OCA\PlanCheck\Repair\UninstallDropTables;
 use OCA\PlanCheck\Repair\VerifyDeployedTree;
+use OCA\PlanCheck\Service\UpgradeBackupService;
 use OCP\AppFramework\App; use OCP\AppFramework\Bootstrap\{IBootContext,IBootstrap,IRegistrationContext};
 class Application extends App implements IBootstrap {
  public const APP_ID='plancheck';
@@ -21,6 +22,7 @@ class Application extends App implements IBootstrap {
    $ctx->registerService(EnsureAgentTables::class, fn($c)=>new EnsureAgentTables($c->get(\OCP\IDBConnection::class)));
    $ctx->registerService(UninstallDropTables::class, fn($c)=>new UninstallDropTables($c->get(\OCP\IDBConnection::class), $c->get(\OCP\IConfig::class), $c->get(\OCP\Files\AppData\IAppDataFactory::class)));
    $ctx->registerService(UninstallAgentTables::class, fn($c)=>new UninstallAgentTables($c->get(\OCP\IDBConnection::class)));
+   $ctx->registerService(UpgradeBackupService::class, fn($c)=>new UpgradeBackupService($c->get(\OCP\IDBConnection::class), $c->get(\OCP\IConfig::class), $c->get(\OCP\Files\IRootFolder::class), $c->get(\OCP\App\IAppManager::class), $c->get(\OCP\Lock\ILockingProvider::class), $c->get(\Psr\Log\LoggerInterface::class)));
    // Middleware order: ApiException FIRST (consulted last in afterException).
    $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\ApiExceptionMiddleware::class);
    $ctx->registerMiddleware(\OCA\PlanCheck\Middleware\AppAccessMiddleware::class);

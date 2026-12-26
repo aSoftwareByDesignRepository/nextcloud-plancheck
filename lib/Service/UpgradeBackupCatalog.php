@@ -44,7 +44,9 @@ final class UpgradeBackupCatalog
 		'plc_board_shares',
 		'plc_boards',
 		'plc_card_assignees',
+		'plc_card_deps',
 		'plc_card_labels',
+		'plc_card_watchers',
 		'plc_cards',
 		'plc_chain',
 		'plc_checkitems',
@@ -55,6 +57,8 @@ final class UpgradeBackupCatalog
 		'plc_labels',
 		'plc_links',
 		'plc_mobile_idem',
+		'plc_saved_views',
+		'plc_templates',
 		'plc_time_bookings',
 	];
 
@@ -68,7 +72,9 @@ final class UpgradeBackupCatalog
 		'plc_board_shares',
 		'plc_boards',
 		'plc_card_assignees',
+		'plc_card_deps',
 		'plc_card_labels',
+		'plc_card_watchers',
 		'plc_cards',
 		'plc_chain',
 		'plc_checkitems',
@@ -79,6 +85,8 @@ final class UpgradeBackupCatalog
 		'plc_labels',
 		'plc_links',
 		'plc_mobile_idem',
+		'plc_saved_views',
+		'plc_templates',
 		'plc_time_bookings',
 	];
 

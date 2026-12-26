@@ -142,6 +142,7 @@ Temel pano AGPL kapsamında ücretsizdir. Lisanslı yüzeyler konuk portalı, ka
   <uninstall><step>OCA\PlanCheck\Repair\UninstallDropTables</step><step>OCA\PlanCheck\Repair\UninstallAgentTables</step></uninstall>
  </repair-steps>
  <commands>
+		<command>OCA\PlanCheck\Command\UpgradeBackupCommand</command>
 		<command>OCA\PlanCheck\Command\ConfigExportCommand</command>
 		<command>OCA\PlanCheck\Command\ConfigImportCommand</command>
 		<command>OCA\PlanCheck\Command\ConfigReconcileCommand</command>
