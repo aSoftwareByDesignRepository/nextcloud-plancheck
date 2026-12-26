@@ -1,0 +1,3229 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Method OCA\\PlanCheck\\Agent\\AgentException\:\:__construct\(\) has parameter \$details with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Agent/AgentException.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Agent\\AgentManifest\:\:isBatchForbidden\(\) has parameter \$tool with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Agent/AgentManifest.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Agent\\AgentManifest\:\:isMutating\(\) has parameter \$tool with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Agent/AgentManifest.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Agent\\AgentManifest\:\:requiresConfirm\(\) has parameter \$tool with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Agent/AgentManifest.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Agent\\AgentManifest\:\:supportsDryRun\(\) has parameter \$tool with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Agent/AgentManifest.php
+
+		-
+			message: '#^Right side of \|\| is always false\.$#'
+			identifier: booleanOr.rightAlwaysFalse
+			count: 1
+			path: lib/Agent/AgentSettingsPayload.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Agent\\AgentToken\:\:getReadWindowStart\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Agent/AgentTokenService.php
+
+		-
+			message: '#^Class OCA\\PlanCheck\\Repair\\BackupBeforeUpdate constructor invoked with 3 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: lib/AppInfo/Application.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\AppInfo\\Application\:\:__construct\(\) has parameter \$urlParams with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/AppInfo/Application.php
+
+		-
+			message: '#^Parameter \#1 \$backupService of class OCA\\PlanCheck\\Repair\\BackupBeforeUpdate constructor expects OCA\\PlanCheck\\Service\\UpgradeBackupService, OCP\\IDBConnection given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/AppInfo/Application.php
+
+		-
+			message: '#^Parameter \#1 \$container of static method OCA\\PlanCheck\\Support\\NavGate\:\:register\(\) expects OCP\\AppFramework\\IAppContainer, Psr\\Container\\ContainerInterface given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/AppInfo/Application.php
+
+		-
+			message: '#^Parameter \#3 \$rootFolder of class OCA\\PlanCheck\\Repair\\UninstallDropTables constructor expects OCP\\Files\\IRootFolder, OCP\\Files\\AppData\\IAppDataFactory given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/AppInfo/Application.php
+
+		-
+			message: '#^Cannot access offset ''host'' on array\{scheme\?\: string, host\?\: string, port\?\: int\<0, 65535\>, user\?\: string, pass\?\: string, path\?\: string, query\?\: string, fragment\?\: string\}\|false\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: lib/BackgroundJob/AgentWebhookDeliverJob.php
+
+		-
+			message: '#^Comparison operation "\>" between 9 and 5 is always true\.$#'
+			identifier: greater.alwaysTrue
+			count: 1
+			path: lib/BackgroundJob/AgentWebhookDeliverJob.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\BackgroundJob\\AgentWebhookDeliverJob\:\:deliver\(\) has parameter \$argument with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/BackgroundJob/AgentWebhookDeliverJob.php
+
+		-
+			message: '#^Constant OCA\\PlanCheck\\ConfigTransfer\\TransferHooks\:\:UID_LIST_KEYS is unused\.$#'
+			identifier: classConstant.unused
+			count: 1
+			path: lib/ConfigTransfer/TransferHooks.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\ConfigTransfer\\TransferService\:\:planRow\(\) has parameter \$bundleTables with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/ConfigTransfer/TransferService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/ActivityController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ActivityController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ActivityController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ActivityController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ActivityController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ActivityController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ActivityController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ActivityController\:\:ser\(\) has parameter \$a with no type specified\.$#'
+			identifier: missingType.parameter
+			count: 1
+			path: lib/Controller/ActivityController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ActivityController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ActivityController.php
+
+		-
+			message: '#^Parameter \#1 \$requested of static method OCA\\PlanCheck\\Agent\\AgentScopeChecker\:\:validateGrantRequest\(\) expects list\<mixed\>, array\<mixed, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/AgentTokenController.php
+
+		-
+			message: '#^Parameter \#1 \$requested of method OCA\\PlanCheck\\Controller\\AgentWebhookController\:\:validateEvents\(\) expects list\<mixed\>, array\<mixed, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/AgentWebhookController.php
+
+		-
+			message: '#^Parameter \#1 \$text of method OCP\\IL10N\:\:t\(\) expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/AgentWebhookController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:getParticipantId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:getPtype\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:getRole\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getColumnId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDeletedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\BoardController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\BoardController\:\:inList\(\) has parameter \$list with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\BoardController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\BoardController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\BoardController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<OCP\\IGroup\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Parameter \#1 \$cards of method OCA\\PlanCheck\\Service\\CardService\:\:serializeMany\(\) expects list\<OCA\\PlanCheck\\Db\\Card\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Parameter \#1 \$string of function trim expects string, string\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Parameter \#2 \$cards of method OCA\\PlanCheck\\Service\\ColumnService\:\:wipState\(\) expects list\<OCA\\PlanCheck\\Db\\Card\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/BoardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getDisplayName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:getFromCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:getKind\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:getToCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:getIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:getAuthorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CardController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CardController\:\:downloadAttachment\(\) has no return type specified\.$#'
+			identifier: missingType.return
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CardController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CardController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CardController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Parameter \#1 \$filePath of class OCP\\AppFramework\\Http\\StreamResponse constructor expects resource\|string, resource\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/CardController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ColumnController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ColumnController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ColumnController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ColumnController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ColumnController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ColumnController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\ColumnController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/ColumnController.php
+
+		-
+			message: '#^Parameter \#3 \$orderedColumnIds of method OCA\\PlanCheck\\Service\\ColumnService\:\:reorder\(\) expects list\<int\>, array\<int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/ColumnController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CompanionController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CompanionController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CompanionController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CompanionController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CompanionController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CompanionController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\CompanionController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/CompanionController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getVerb\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getExpiresAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getLabel\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getRevokedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getTokenHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\GuestController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\GuestController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\GuestController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\GuestController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/GuestController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\LabelController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/LabelController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\LabelController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/LabelController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\LabelController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/LabelController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\LabelController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/LabelController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\OverviewController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/OverviewController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\OverviewController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/OverviewController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\OverviewController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/OverviewController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\OverviewController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/OverviewController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Controller/PageController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\PageController\:\:page\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/PageController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SavedViewController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SavedViewController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SavedViewController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SavedViewController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SavedViewController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SavedViewController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SavedViewController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SavedViewController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SettingsController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SettingsController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SettingsController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\SettingsController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<''attachment_added''\|''attachment_deleted''\|''card_assignees…''\|''card_created''\|''card_dependency…''\|''card_labels_changed''\|''card_moved''\|''card_recurred''\|''card_updated''\|''checkitem_added''\|''checkitem_deleted''\|''checkitem_done''\|''checkitem_reopened''\|''link_created''\|''link_deleted''\|''ticket_escalated''\|''time_booked''\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Parameter \#1 \$file of method OCA\\PlanCheck\\Service\\DeckImporterService\:\:importFile\(\) expects array\{tmp_name\: string, name\?\: string, size\?\: int\}, array\<mixed, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Parameter \#1 \$text of method OCP\\IL10N\:\:t\(\) expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Parameter \#3 \$value of method OCP\\IConfig\:\:setAppValue\(\) expects float\|int\|string, string\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Parameter \#4 \$value of method OCP\\IConfig\:\:setUserValue\(\) expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Controller/SettingsController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TemplateController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TemplateController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TemplateController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TemplateController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TemplateController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TemplateController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TemplateController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TemplateController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TransferApiController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TransferApiController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TransferApiController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TransferApiController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TransferApiController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TransferApiController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\TransferApiController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/TransferApiController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\WhatChangedController\:\:boolOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/WhatChangedController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\WhatChangedController\:\:intOrNull\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/WhatChangedController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\WhatChangedController\:\:ok\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/WhatChangedController.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Controller\\WhatChangedController\:\:str\(\) has parameter \$b with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Controller/WhatChangedController.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Dashboard/MyCardsWidget.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Dashboard/MyCardsWidget.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDueAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Dashboard/MyCardsWidget.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Dashboard/MyCardsWidget.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\CardAssigneeMapper\:\:findByCardIds\(\) has parameter \$cardIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/CardAssigneeMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\CardDepMapper\:\:countsByCardIds\(\) should return array\<int, array\{blockedBy\: int, blocks\: int\}\> but returns array\<int, non\-empty\-array\{blockedBy\?\: int, blocks\?\: int\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Db/CardDepMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\CardLabelMapper\:\:findByCardIds\(\) has parameter \$cardIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/CardLabelMapper.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDeletedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Db/CardMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\CardMapper\:\:findByBoards\(\) has parameter \$boardIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/CardMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\CardMapper\:\:findByIds\(\) has parameter \$ids with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/CardMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\ColumnEntityMapper\:\:findByBoards\(\) has parameter \$boardIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/ColumnEntityMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\LinkMapper\:\:findByCardIds\(\) has parameter \$cardIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/LinkMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Db\\PlcCommentMapper\:\:countsByCardIds\(\) has parameter \$cardIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Db/PlcCommentMapper.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Exception\\RevisionConflictException\:\:__construct\(\) has parameter \$freshCard with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Exception/RevisionConflictException.php
+
+		-
+			message: '#^Parameter \#3 \$public_key of function sodium_crypto_sign_verify_detached expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/License/Plc2Codec.php
+
+		-
+			message: '#^Class OCA\\PlanCheck\\Listener\\SavedViewUserDeletedListener implements generic interface OCP\\EventDispatcher\\IEventListener but does not specify its types\: T$#'
+			identifier: missingType.generics
+			count: 1
+			path: lib/Listener/SavedViewUserDeletedListener.php
+
+		-
+			message: '#^Class OCA\\PlanCheck\\Listener\\TemplateUserDeletedListener implements generic interface OCP\\EventDispatcher\\IEventListener but does not specify its types\: T$#'
+			identifier: missingType.generics
+			count: 1
+			path: lib/Listener/TemplateUserDeletedListener.php
+
+		-
+			message: '#^Constant OCA\\PlanCheck\\Middleware\\AgentAuthMiddleware\:\:AGENT_PREFIX is unused\.$#'
+			identifier: classConstant.unused
+			count: 1
+			path: lib/Middleware/AgentAuthMiddleware.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Middleware\\AgentAuthMiddleware\:\:assertNoUnknownParams\(\) has parameter \$tool with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Middleware/AgentAuthMiddleware.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Middleware\\AgentAuthMiddleware\:\:writeAudit\(\) has parameter \$tool with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Middleware/AgentAuthMiddleware.php
+
+		-
+			message: '#^Parameter \#1 \$text of method OCP\\IL10N\:\:t\(\) expects non\-empty\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Middleware/AgentAuthMiddleware.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Public\\FacadeResult\:\:__construct\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Public/FacadeResult.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Public\\FacadeResult\:\:failure\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Public/FacadeResult.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Public\\FacadeResult\:\:success\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Public/FacadeResult.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:getRequestHash\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:getResponseJson\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setIdemKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setRequestHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setResponseHash\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setResponseJson\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckBoardWriteFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckCardReadFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckCardReadFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getColumnId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckCardReadFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDueAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckCardReadFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckCardReadFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Public/PlanCheckCardReadFacade.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Reference/CardReferenceProvider.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Reference/CardReferenceProvider.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Reference/CardReferenceProvider.php
+
+		-
+			message: '#^Call to method getInner\(\) on an unknown class OC\\DB\\ConnectionAdapter\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureAgentTables.php
+
+		-
+			message: '#^Call to method getWrappedSchema\(\) on an unknown class OC\\DB\\SchemaWrapper\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureAgentTables.php
+
+		-
+			message: '#^Class OC\\DB\\ConnectionAdapter not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureAgentTables.php
+
+		-
+			message: '#^Instantiated class OC\\DB\\SchemaWrapper not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureAgentTables.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Repair\\EnsureAgentTables\:\:createSchemaWrapper\(\) has invalid return type OC\\DB\\SchemaWrapper\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Repair/EnsureAgentTables.php
+
+		-
+			message: '#^Parameter \#1 \$schema of static method OCA\\PlanCheck\\Migration\\AgentTablesSchema\:\:apply\(\) expects OCP\\DB\\ISchemaWrapper, OC\\DB\\SchemaWrapper given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Repair/EnsureAgentTables.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Search/CardSearchProvider.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Search\\CardSearchProvider\:\:getOrder\(\) has parameter \$routeParameters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Search/CardSearchProvider.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:setActorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:setPayload\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:setVerb\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\ActivityService\:\:forBoard\(\) should return list\<OCA\\PlanCheck\\Db\\Activity\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\ActivityService\:\:forCard\(\) should return list\<OCA\\PlanCheck\\Db\\Activity\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Parameter \#1 \$activityIds of method OCA\\PlanCheck\\Service\\ChainService\:\:activityIdsAmong\(\) expects list\<int\>, non\-empty\-array\<int\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Parameter \#2 \$activity of method OCA\\PlanCheck\\Service\\ChainService\:\:append\(\) expects OCA\\PlanCheck\\Db\\Activity, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/ActivityService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getDisplayName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getFileRef\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getMime\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getSize\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:getUploadedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setDeletedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setDisplayName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setFileRef\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setMime\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setSize\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Attachment\:\:setUploadedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCP\\Files\\Node\:\:newFile\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments ''7z''\|''csv''\|''doc''\|''docx''\|''gif''\|''htm''\|''html''\|''jpeg''\|''jpg''\|''json''\|''log''\|''md''\|''mov''\|''mp3''\|''mp4''\|''odp''\|''ods''\|''odt''\|''pdf''\|''png''\|''ppt''\|''pptx''\|''rtf''\|''svg''\|''txt''\|''webp''\|''xls''\|''xlsx''\|''zip'', array\{''php'', ''phtml'', ''phar'', ''exe'', ''sh'', ''bash'', ''js'', ''jar'', \.\.\.\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\AttachmentService\:\:resolveFile\(\) should return OCP\\Files\\File but returns OCP\\Files\\Node\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/AttachmentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getFlags\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getOwnerUid\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setDeletedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setFlags\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setOwnerUid\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 6
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:getParticipantId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:setParticipantId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:setPtype\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\BoardShare\:\:setRole\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Parameter \#1 \$board of method OCA\\PlanCheck\\Service\\ActivityService\:\:record\(\) expects OCA\\PlanCheck\\Db\\Board, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 5
+			path: lib/Service/BoardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getOwnerUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:getKind\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:getName\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:getPayloadJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setKind\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setPayloadJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/BoardTemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBlocked\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBlockedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBlockedReason\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getColumnId\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getCreatedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDescriptionMd\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDueAt\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getEstMinutes\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 6
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getRecurrence\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getRecurrenceSourceId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getRevision\(\)\.$#'
+			identifier: method.notFound
+			count: 9
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getStartAt\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBlocked\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBlockedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBlockedReason\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setColumnId\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setCreatedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setDeletedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setDescriptionMd\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setDueAt\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setEstMinutes\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setRecurrence\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setRecurrenceIndex\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setRecurrenceSourceId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setRevision\(\)\.$#'
+			identifier: method.notFound
+			count: 8
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setStartAt\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 8
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardAssignee\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardAssignee\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardLabel\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardLabel\:\:setLabelId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getWipLimit\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\CardService\:\:move\(\) should return array\{card\: OCA\\PlanCheck\\Db\\Card, wipExceeded\: bool, columnId\: int\} but returns array\{card\: OCP\\AppFramework\\Db\\Entity, wipExceeded\: bool, columnId\: int\}\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<int\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Parameter \#1 \$card of method OCA\\PlanCheck\\Service\\CardService\:\:createNextOccurrence\(\) expects OCA\\PlanCheck\\Db\\Card, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Parameter \#1 \$card of method OCA\\PlanCheck\\Service\\WatcherService\:\:autoWatch\(\) expects OCA\\PlanCheck\\Db\\Card, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Parameter \#1 \$card of method OCA\\PlanCheck\\Service\\WatcherService\:\:watcherUids\(\) expects OCA\\PlanCheck\\Db\\Card, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Parameter \#2 \$card of method OCA\\PlanCheck\\Service\\NotificationService\:\:cardAssigned\(\) expects OCA\\PlanCheck\\Db\\Card, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Parameter \#2 \$card of method OCA\\PlanCheck\\Service\\NotificationService\:\:watcherEvent\(\) expects OCA\\PlanCheck\\Db\\Card, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 2
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Right side of \|\| is always true\.$#'
+			identifier: booleanOr.rightAlwaysTrue
+			count: 1
+			path: lib/Service/CardService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getActorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getPayload\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getVerb\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getFlags\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:getEntryHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:getSeq\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:setActivityId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:setEntryHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:setPayloadHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:setPrevHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ChainEntry\:\:setSeq\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ChainService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getWipLimit\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setDeletedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setWipLimit\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\ColumnService\:\:forBoard\(\) should return list\<OCA\\PlanCheck\\Db\\ColumnEntity\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\ColumnService\:\:serialize\(\) has parameter \$wip with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/ColumnService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:getAuthorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:getBody\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:getCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:getEditedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setAuthorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setBody\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setDeletedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setEditedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CommentService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getOwnerUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:getRequestHash\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:getResponseJson\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setIdemKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setRequestHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setResponseHash\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setResponseJson\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\MobileIdem\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\CompanionService\:\:quickAdd\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\CompanionService\:\:requestHash\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/CompanionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getRevision\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:getReportJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:setCreatedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:setFileHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:setReportJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ImportRecord\:\:setStatus\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setAuthorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setBody\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\PlcComment\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Parameter \#2 \$timestamp of function date expects int\|null, int\|false given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Ternary operator condition is always true\.$#'
+			identifier: ternary.alwaysTrue
+			count: 1
+			path: lib/Service/DeckImporterService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:getFromCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:getKind\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:getToCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:setFromCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:setKind\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardDep\:\:setToCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DependencyService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setFlags\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setOwnerUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBlocked\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBlockedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBlockedReason\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getColumnId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDescriptionMd\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDueAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getEstMinutes\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getStartAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBlocked\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBlockedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBlockedReason\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setColumnId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setCreatedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setDescriptionMd\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setDueAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setEstMinutes\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setRevision\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setStartAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardAssignee\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardAssignee\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardLabel\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardLabel\:\:setLabelId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:setWipLimit\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Parameter \#1 \$board of method OCA\\PlanCheck\\Service\\ActivityService\:\:record\(\) expects OCA\\PlanCheck\\Db\\Board, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Parameter \#1 \$board of method OCA\\PlanCheck\\Service\\DuplicateService\:\:copyCardInto\(\) expects OCA\\PlanCheck\\Db\\Board, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Parameter \#1 \$card of method OCA\\PlanCheck\\Service\\CardService\:\:serialize\(\) expects OCA\\PlanCheck\\Db\\Card, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Parameter \#1 \$siblings of method OCA\\PlanCheck\\Service\\DuplicateService\:\:placeAfter\(\) expects list\<OCA\\PlanCheck\\Db\\Card\>, array given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Parameter \#2 \$column of method OCA\\PlanCheck\\Service\\DuplicateService\:\:copyCardInto\(\) expects OCA\\PlanCheck\\Db\\ColumnEntity, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Parameter \#3 \$copy of method OCA\\PlanCheck\\Service\\DuplicateService\:\:placeAfter\(\) expects OCA\\PlanCheck\\Db\\Card, OCP\\AppFramework\\Db\\Entity given\.$#'
+			identifier: argument.type
+			count: 1
+			path: lib/Service/DuplicateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDescriptionMd\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/EscalationService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/EscalationService.php
+
+		-
+			message: '#^Call to method createTicket\(\) on an unknown class OCA\\Ticketcheck\\Public\\EscalationTicketWriteFacade\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Service/EscalationService.php
+
+		-
+			message: '#^Call to static method fromArray\(\) on an unknown class OCA\\Ticketcheck\\Public\\EscalationTicketWriteRequest\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Service/EscalationService.php
+
+		-
+			message: '#^Class OCA\\Ticketcheck\\Public\\EscalationTicketWriteFacade not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Service/EscalationService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getCreatedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getExpiresAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getLabel\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getRevokedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:getScope\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setCreatedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setExpiresAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setLabel\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setRevokedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setScope\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\GuestToken\:\:setTokenHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\GuestTokenService\:\:create\(\) should return array\{token\: OCA\\PlanCheck\\Db\\GuestToken, plain\: string\} but returns array\{token\: OCP\\AppFramework\\Db\\Entity, plain\: string\}\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Service/GuestTokenService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/LabelService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LabelService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LabelService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/LabelService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/LabelService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:getTargetApp\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:getTargetId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:getTargetType\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:setCreatedBy\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:setTargetApp\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:setTargetId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Link\:\:setTargetType\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/LinkService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array\{\} and array\{\} will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: lib/Service/MarkdownRenderer.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 1
+			path: lib/Service/MarkdownRenderer.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/NavigationContextService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/NavigationContextService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/NotificationService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/NotificationService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\OverviewService\:\:boardRollups\(\) has parameter \$active with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\OverviewService\:\:boardRollups\(\) has parameter \$roles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\OverviewService\:\:dto\(\) has parameter \$c with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\OverviewService\:\:groupKey\(\) has parameter \$c with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\OverviewService\:\:loadActiveCards\(\) has parameter \$boardIds with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\OverviewService\:\:loadActiveCards\(\) has parameter \$roles with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Result of \|\| is always false\.$#'
+			identifier: booleanOr.alwaysFalse
+			count: 1
+			path: lib/Service/OverviewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getOwnerUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/PermissionService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:getFilterJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:getName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:setFilterJson\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:setName\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\SavedView\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/SavedViewService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDescriptionMd\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getDueAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getEstMinutes\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getRevision\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getStartAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Card\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setIsDone\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setPosition\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CheckItem\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\ColumnEntity\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setColorKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Label\:\:setTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:getKind\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:getName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:getPayloadJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setKind\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setName\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setPayloadJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Template\:\:setUpdatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TemplateService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:getRequestHash\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:getResponseJson\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:getSourceKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setActorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setDurationMinutes\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setIdemKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setProjectId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setRequestHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setResponseHash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setResponseJson\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setSourceKey\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\TimeBooking\:\:setWorkDate\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to method upsertCapture\(\) on an unknown class OCA\\ProjectCheck\\Public\\ProjectTimeWriteFacade\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to static method tryFromArray\(\) on an unknown class OCA\\ProjectCheck\\Public\\ProjectTimeWriteRequest\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Class OCA\\ProjectCheck\\Public\\ProjectTimeWriteFacade not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: lib/Service/TimeBridgeService.php
+
+		-
+			message: '#^Call to function in_array\(\) with arguments string, array\{\} and true will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 2
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Empty array passed to foreach\.$#'
+			identifier: foreach.emptyArray
+			count: 2
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\UpgradeBackupService\:\:copyFolderTree\(\) is unused\.$#'
+			identifier: method.unused
+			count: 1
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Service\\UpgradeBackupService\:\:restoreAppDataFolders\(\) returns void but does not have any side effects\.$#'
+			identifier: void.pure
+			count: 1
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 2
+			path: lib/Service/UpgradeBackupService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardWatcher\:\:getUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/WatcherService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardWatcher\:\:setCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/WatcherService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardWatcher\:\:setCreatedAt\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/WatcherService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\CardWatcher\:\:setUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/WatcherService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getActorUid\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/WhatChangedService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getBoardId\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: lib/Service/WhatChangedService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getCardId\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: lib/Service/WhatChangedService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Activity\:\:getVerb\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/WhatChangedService.php
+
+		-
+			message: '#^Call to an undefined method OCA\\PlanCheck\\Db\\Board\:\:getTitle\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: lib/Service/WhatChangedService.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Support\\BoardPrefs\:\:prune\(\) should return array\<string, array\{collapsed\: list\<int\>\}\> but returns array\<int, array\{collapsed\: list\<int\<1, max\>\>\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Support/BoardPrefs.php
+
+		-
+			message: '#^Method OCA\\PlanCheck\\Support\\BoardPrefs\:\:validate\(\) should return array\<string, array\{collapsed\: list\<int\>\}\> but returns array\<int, array\{collapsed\: list\<int\<1, max\>\>\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: lib/Support/BoardPrefs.php
