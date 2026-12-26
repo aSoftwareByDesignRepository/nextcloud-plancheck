@@ -2,30 +2,46 @@
 
 declare(strict_types=1);
 
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud DB-Standards (auto-generated)
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * Regenerate via:
+ *     php scripts/check-nextcloud-db-standards.php sync-uninstall --app=plancheck
+ */
 namespace OCA\PlanCheck\Repair;
 
-use OCP\IDBConnection;
-use OCP\IConfig;
-use Psr\Log\LoggerInterface;
-
 /**
- * Uninstall safety flow (ticketcheck UninstallRepairFlow pattern): true
- * only when the call stack shows a real app-removal path — never on
- * plain disable/upgrade, where data must be preserved.
+ * Distinguishes disable uninstall repair from explicit app removal.
+ *
+ * Nextcloud uses the same {@see UninstallDropTables} repair step for both paths.
  */
 final class UninstallRepairFlow
 {
-	public static function isRemovalContext(): bool
+	/**
+	 * @param list<array{class?: string, function?: string, type?: string}>|null $backtrace
+	 */
+	public static function isRemovalContext(?array $backtrace = null): bool
 	{
-		$trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 32);
-		foreach ($trace as $frame) {
-			$what = ($frame['class'] ?? '') . '::' . ($frame['function'] ?? '');
-			if (str_contains($what, 'OC\\Installer::removeApp')
-				|| str_contains($what, 'OC\\Core\\Command\\App\\Remove::execute')
-				|| str_contains($what, 'OCA\\Settings\\Controller\\AppSettingsController::uninstallApp')) {
+		$frames = $backtrace ?? debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 24);
+
+		foreach ($frames as $frame) {
+			$class = $frame['class'] ?? '';
+			$function = $frame['function'] ?? '';
+
+			if ($class === 'OC\\Installer' && $function === 'removeApp') {
+				return true;
+			}
+
+			if ($class === 'OC\\Core\\Command\\App\\Remove' && $function === 'execute') {
+				return true;
+			}
+
+			if ($class === 'OCA\\Settings\\Controller\\AppSettingsController' && $function === 'uninstallApp') {
 				return true;
 			}
 		}
+
 		return false;
 	}
 }

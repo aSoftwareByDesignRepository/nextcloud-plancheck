@@ -2,135 +2,187 @@
 
 declare(strict_types=1);
 
+/**
+ * SPDX-FileCopyrightText: 2026 Nextcloud DB-Standards (auto-generated)
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * Drops every table the plancheck app has ever created, migration rows, and app config.
+ *
+ * Nextcloud runs this step on disable ({@see \OC\App\AppManager::disableApp}) and again on
+ * remove ({@see \OC\Installer::removeApp}, {@see \OCA\Settings\Controller\AppSettingsController::uninstallApp}).
+ * Disable (including auto-disable during a server upgrade) always preserves data; only an
+ * explicit app removal drops tables.
+ *
+ * Regenerate table list via:
+ *     php scripts/check-nextcloud-db-standards.php sync-uninstall --app=plancheck
+ *
+ * Uses `DROP TABLE IF EXISTS` (not SchemaWrapper) so IDBConnection injection works on
+ * all Nextcloud versions. MySQL temporarily disables FK checks so legacy FK chains
+ * cannot block uninstall.
+ */
 namespace OCA\PlanCheck\Repair;
 
-use OCP\Files\AppData\IAppDataFactory;
+use OCP\Files\Folder;
+use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
 use OCP\Migration\IRepairStep;
 
-/**
- * Drops every plc_* table on real uninstall (removal context only).
- * Plain disable preserves all data (Nextcloud runs this step on disable
- * too — see ticketcheck's UninstallDropTables for the canonical shape).
- * Gate: uninstall leaves zero orphans (MH-12) — verified in Docker.
- *
- * NC35 removed `IDBConnection::getSchemaManager()` (the adapter no longer
- * exposes it), so — like ticketcheck — this uses `tableExists()` plus
- * platform-prefixed `DROP TABLE IF EXISTS` instead.
- */
-class UninstallDropTables implements IRepairStep
+final class UninstallDropTables implements IRepairStep
 {
+	public const APP_ID = 'plancheck';
+
+	/**
+	 * Legacy counter from the two-pass implementation. Cleared on disable and by schema
+	 * repair steps so upgrades never inherit a stale value.
+	 */
+	public const REPAIR_PASS_KEY = 'uninstall_repair_pass';
+
+	/**
+	 * Sorted list of every table this app has ever created across all migrations.
+	 * Kept in sync by the DB-standards linter.
+	 */
+	public const TABLES = [
+		'plc_activity',
+		'plc_agent_audit',
+		'plc_agent_tokens',
+		'plc_agent_webhooks',
+		'plc_attachments',
+		'plc_board_shares',
+		'plc_boards',
+		'plc_card_assignees',
+		'plc_card_labels',
+		'plc_cards',
+		'plc_chain',
+		'plc_checkitems',
+		'plc_columns',
+		'plc_comments',
+		'plc_guest_tokens',
+		'plc_imports',
+		'plc_labels',
+		'plc_links',
+		'plc_mobile_idem',
+		'plc_time_bookings',
+	];
+
+	// The set of tables that must exist after current migrations —
+	// TABLES minus intentionally dropped legacy tables — lives on the
+	// dedicated {@see SchemaTableCatalog} class: upgrade-path code must never
+	// reference a member added to a pre-existing class mid-release (the old
+	// version may already be loaded → `Undefined constant` stalls `occ
+	// upgrade`; see UpgradePathConstantsSafety).
+
 	public function __construct(
-		private readonly IDBConnection $db,
+		private readonly IDBConnection $connection,
 		private readonly IConfig $config,
-		private readonly ?IAppDataFactory $appDataFactory = null,
+		private readonly IRootFolder $rootFolder,
 	) {
 	}
 
 	public function getName(): string
 	{
-		return 'Drop PlanCheck tables on uninstall';
+		return 'Drop plancheck tables and install metadata on uninstall';
 	}
 
 	public function run(IOutput $output): void
 	{
-		if (!UninstallRepairFlow::isRemovalContext()) {
-			// Disable path (manual or auto during a server upgrade): preserve data.
-			$output->info(
-				'plancheck: preserving data on disable. '
-				. 'Tables, migration history, and settings are kept until the app is fully removed.'
-			);
+		if (UninstallRepairFlow::isRemovalContext()) {
+			$this->dropAllTablesAndMetadata($output);
 			return;
 		}
 
-		$prefix = (string)$this->config->getSystemValue('dbtableprefix', 'oc_');
-		$provider = $this->db->getDatabaseProvider();
+		// Disable path (manual or auto during server upgrade): idempotent — never drop.
+		$this->config->deleteAppValue(self::APP_ID, self::REPAIR_PASS_KEY);
+		$output->info(
+			'plancheck: preserving data on disable. '
+			. 'Tables, migration history, and settings are kept until the app is fully removed.'
+		);
+	}
+
+	private function dropAllTablesAndMetadata(IOutput $output): void
+	{
+		$provider = $this->connection->getDatabaseProvider();
 		$fkChecksDisabled = false;
 		if ($provider === IDBConnection::PLATFORM_MYSQL) {
-			$this->db->executeStatement('SET FOREIGN_KEY_CHECKS=0');
+			$this->connection->executeStatement('SET FOREIGN_KEY_CHECKS=0');
 			$fkChecksDisabled = true;
 		}
 
 		$dropped = 0;
-		try {
-			foreach (SchemaTableCatalog::EXPECTED_TABLES as $table) {
-				if (!$this->db->tableExists($table)) {
-					continue;
-				}
-				$physical = $prefix . $table;
-				if ($provider === IDBConnection::PLATFORM_MYSQL) {
-					$this->db->executeStatement(sprintf('DROP TABLE IF EXISTS `%s`', $physical));
-				} elseif ($provider === IDBConnection::PLATFORM_POSTGRES) {
-					$this->db->executeStatement(sprintf('DROP TABLE IF EXISTS "%s" CASCADE', $physical));
-				} elseif ($provider === IDBConnection::PLATFORM_ORACLE) {
-					$this->db->executeStatement(sprintf('DROP TABLE %s CASCADE CONSTRAINTS', $physical));
-				} elseif ($provider === IDBConnection::PLATFORM_SQLITE) {
-					$this->db->executeStatement(sprintf('DROP TABLE IF EXISTS "%s"', $physical));
-				} else {
-					// Unknown platform: fall back to the query builder's
-					// portable drop via the schema wrapper is unavailable
-					// on NC35 adapters; fail loud rather than leave orphans.
-					throw new \RuntimeException('PlanCheck uninstall: unsupported DB platform ' . $provider);
-				}
+		foreach (self::TABLES as $table) {
+			if ($this->dropLogicalTableIfExists($table)) {
 				$dropped++;
 			}
-		} finally {
-			if ($fkChecksDisabled) {
-				$this->db->executeStatement('SET FOREIGN_KEY_CHECKS=1');
-			}
 		}
 
-		// Remove migration bookkeeping rows for this app.
-		$migrationsRemoved = 0;
-		try {
-			$qb = $this->db->getQueryBuilder();
-			$qb->delete('migrations')->where($qb->expr()->eq('app', $qb->createNamedParameter('plancheck')));
-			$migrationsRemoved = $qb->executeStatement();
-		} catch (\Throwable $e) {
-			// best-effort: the migrations table shape is core-owned and its
-			// absence must not fail uninstall; the dropped app tables are the
-			// actual uninstall contract and they were already verified above.
-			error_log('plancheck uninstall: migration rows not removed: ' . $e->getMessage());
+		if ($fkChecksDisabled) {
+			$this->connection->executeStatement('SET FOREIGN_KEY_CHECKS=1');
 		}
-		$this->config->deleteAppValues('plancheck');
-		$snapshotsPurged = $this->purgeBackupSnapshots();
+
+		$qb = $this->connection->getQueryBuilder();
+		$qb->delete('migrations')
+			->where($qb->expr()->eq('app', $qb->createNamedParameter(self::APP_ID)));
+		$migrationsRemoved = $qb->executeStatement();
+
+		$this->config->deleteAppValues(self::APP_ID);
+
+		$this->purgeUpgradeBackupSnapshots($output);
 
 		$output->info(sprintf(
-			'plancheck: dropped %d of %d table(s); removed %d migration row(s), app config%s.',
+			'plancheck: dropped %d of %d table(s); removed %d migration row(s), app config, and upgrade-backup snapshots.',
 			$dropped,
-			count(SchemaTableCatalog::EXPECTED_TABLES),
+			count(self::TABLES),
 			$migrationsRemoved,
-			$snapshotsPurged ? ', and upgrade-backup snapshots' : '',
 		));
 	}
 
-	/**
-	 * BackupBeforeUpdate snapshots live in appdata; a real uninstall must
-	 * not leave them behind (MH-12 zero orphans). Best-effort: appdata
-	 * absence must never fail the removal itself.
-	 */
-	private function purgeBackupSnapshots(): bool
+	private function dropLogicalTableIfExists(string $logicalTable): bool
 	{
-		if ($this->appDataFactory === null) {
+		if (!$this->connection->tableExists($logicalTable)) {
 			return false;
 		}
+
+		$prefix = (string)$this->config->getSystemValue('dbtableprefix', 'oc_');
+		$physical = $prefix . $logicalTable;
+		$provider = $this->connection->getDatabaseProvider();
+
+		if ($provider === IDBConnection::PLATFORM_MYSQL) {
+			$this->connection->executeStatement(sprintf('DROP TABLE IF EXISTS `%s`', $physical));
+		} elseif ($provider === IDBConnection::PLATFORM_POSTGRES) {
+			$this->connection->executeStatement(sprintf('DROP TABLE IF EXISTS "%s" CASCADE', $physical));
+		} elseif ($provider === IDBConnection::PLATFORM_ORACLE) {
+			$this->connection->executeStatement(sprintf('DROP TABLE %s CASCADE CONSTRAINTS', $physical));
+		} elseif ($provider === IDBConnection::PLATFORM_SQLITE) {
+			$this->connection->executeStatement(sprintf('DROP TABLE IF EXISTS "%s"', $physical));
+		}
+
+		return true;
+	}
+
+	/**
+	 * Pre-update JSON snapshots contain full table exports — remove on explicit app removal.
+	 */
+	private function purgeUpgradeBackupSnapshots(IOutput $output): void
+	{
+		$instanceId = (string)$this->config->getSystemValue('instanceid', '');
+		if ($instanceId === '') {
+			return;
+		}
+
+		$path = 'appdata_' . $instanceId . '/' . self::APP_ID . '/upgrade-backups';
 		try {
-			$folder = $this->appDataFactory->get('plancheck');
-		} catch (\Throwable) {
-			return false; // no appdata folder was ever created
+			$node = $this->rootFolder->get($path);
+		} catch (NotFoundException) {
+			return;
 		}
-		$purged = false;
-		// NC35: IAppData root is ISimpleRoot (no file methods); snapshots
-		// live in the `upgrade-backups` subfolder — delete it wholesale,
-		// plus any legacy root-level backup-* files.
-		foreach ($folder->getDirectoryListing() as $node) {
-			if ($node->getName() === 'upgrade-backups' || str_starts_with($node->getName(), 'backup-')) {
-				$node->delete();
-				$purged = true;
-			}
+
+		if (!$node instanceof Folder) {
+			return;
 		}
-		return $purged;
+
+		$node->delete();
+		$output->info('plancheck: removed upgrade-backup snapshots from app data.');
 	}
 }

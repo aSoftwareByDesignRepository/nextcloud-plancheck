@@ -2,79 +2,56 @@
 
 declare(strict_types=1);
 
+/**
+ * Pre-migration repair step: snapshot PlanCheck data before schema migrations run.
+ *
+ * Registered under {@see info.xml} `<repair-steps><pre-migration>` so every
+ * `occ app:update plancheck` and app reinstall over an existing version creates
+ * a recoverable backup before migrations mutate the database.
+ *
+ * @copyright Copyright (c) 2026, Nextcloud GmbH
+ * @license AGPL-3.0-or-later
+ */
+
 namespace OCA\PlanCheck\Repair;
 
-use OCP\Files\AppData\IAppDataFactory;
-use OCP\Files\SimpleFS\ISimpleFolder;
-use OCP\IDBConnection;
+use OCA\PlanCheck\Exception\UpgradeBackupException;
+use OCA\PlanCheck\Service\UpgradeBackupService;
 use OCP\Migration\IOutput;
 use OCP\Migration\IRepairStep;
-use Psr\Log\LoggerInterface;
 
-/**
- * Pre-migration snapshot: before an upgrade touches the schema, write a
- * row-count + board-title manifest into appdata so a bad migration is
- * diagnosable afterwards. Skipped on fresh installs (no boards yet).
- */
-class BackupBeforeUpdate implements IRepairStep
+final class BackupBeforeUpdate implements IRepairStep
 {
 	public function __construct(
-		private readonly IDBConnection $db,
-		private readonly ?IAppDataFactory $appDataFactory = null,
-		private readonly ?LoggerInterface $logger = null,
+		private readonly UpgradeBackupService $backupService,
 	) {
 	}
 
 	public function getName(): string
 	{
-		return 'Snapshot PlanCheck data before update';
+		return 'Back up PlanCheck data before update migrations';
 	}
 
 	public function run(IOutput $output): void
 	{
-		// NC35 removed IDBConnection::getSchemaManager(); tableExists() is
-		// the portable check (same adaptation as UninstallDropTables).
-		if (!$this->db->tableExists('plc_boards')) {
-			return; // fresh install
-		}
-		$counts = [];
-		foreach (SchemaTableCatalog::EXPECTED_TABLES as $table) {
-			if (!$this->db->tableExists($table)) {
-				continue;
-			}
-			$qb = $this->db->getQueryBuilder();
-			$qb->select($qb->func()->count('*', 'c'))->from($table);
-			$counts[$table] = (int)$qb->executeQuery()->fetchOne();
-		}
-		if (($counts['plc_boards'] ?? 0) === 0) {
+		if (!$this->backupService->hasDataToBackup()) {
+			$output->info('PlanCheck: no existing tables to back up (fresh install); skipping pre-update snapshot.');
 			return;
 		}
-		$manifest = json_encode([
-			'created_at' => gmdate('c'),
-			'counts' => $counts,
-		], JSON_PRETTY_PRINT);
-		if ($this->appDataFactory !== null && $manifest !== false) {
-			try {
-				// NC35: IAppDataFactory->get() returns IAppData (ISimpleRoot:
-				// getFolder/newFolder/getDirectoryListing only — no file
-				// methods on the root). Snapshots therefore live in the
-				// `upgrade-backups` subfolder, the ticketcheck shape.
-				$appData = $this->appDataFactory->get('plancheck');
-				try {
-					$folder = $appData->getFolder('upgrade-backups');
-				} catch (\OCP\Files\NotFoundException) {
-					$folder = $appData->newFolder('upgrade-backups');
-				}
-				$name = 'backup-' . gmdate('Ymd-His') . '.json';
-				if ($folder->fileExists($name)) {
-					$folder->getFile($name)->putContent($manifest);
-				} else {
-					$folder->newFile($name, $manifest);
-				}
-				$output->info('PlanCheck: pre-update snapshot written to appdata upgrade-backups/' . $name . '.');
-			} catch (\Throwable $e) {
-				$this->logger?->warning('PlanCheck pre-update snapshot failed: ' . $e->getMessage());
-			}
+
+		try {
+			$result = $this->backupService->createSnapshot('pre-migration');
+		} catch (UpgradeBackupException $e) {
+			$output->warning('PlanCheck: pre-update backup failed: ' . $e->getMessage());
+			throw $e;
 		}
+
+		$tableCount = count($result['manifest']['tables'] ?? []);
+		$output->info(sprintf(
+			'PlanCheck: pre-update backup created (%s, %d table(s)). '
+			. 'Restore with `occ plancheck:upgrade-backup restore --latest --force` if needed.',
+			$result['id'],
+			$tableCount,
+		));
 	}
 }
